@@ -1,0 +1,583 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: slotted
+    description: Employee scheduling operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [slotted]
+      summary: Get the signed-in user's profile and business role
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSession"
+  /businesses:
+    post:
+      operationId: createBusiness
+      tags: [slotted]
+      summary: Create a business and become its manager
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessInput"
+      responses:
+        "201":
+          description: Business created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSession"
+  /demo/claim:
+    post:
+      operationId: claimDemoWorkspace
+      tags: [slotted]
+      summary: Claim the development demo workspace
+      responses:
+        "200":
+          description: Demo workspace claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSession"
+  /team:
+    get:
+      operationId: listTeam
+      tags: [slotted]
+      summary: List business employees and pending invitations
+      responses:
+        "200":
+          description: Team members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+  /team/invites:
+    post:
+      operationId: createTeamInvite
+      tags: [slotted]
+      summary: Invite an employee by email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteInput"
+      responses:
+        "201":
+          description: Invite created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResult"
+  /team/invites/accept:
+    post:
+      operationId: acceptTeamInvite
+      tags: [slotted]
+      summary: Accept an employee invitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInviteInput"
+      responses:
+        "200":
+          description: Invite accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSession"
+  /dashboard:
+    get:
+      operationId: getDashboardSummary
+      tags: [slotted]
+      summary: Get weekly staffing totals and request counts
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Weekly summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+  /schedule:
+    get:
+      operationId: getSchedule
+      tags: [slotted]
+      summary: Get the weekly schedule for managers
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Schedule week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+  /schedule/publish:
+    post:
+      operationId: publishSchedule
+      tags: [slotted]
+      summary: Publish all shifts in a week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishInput"
+      responses:
+        "200":
+          description: Published schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+  /shifts:
+    post:
+      operationId: createShift
+      tags: [slotted]
+      summary: Add a draft shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftInput"
+      responses:
+        "201":
+          description: Shift created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+  /shifts/{id}:
+    patch:
+      operationId: updateShift
+      tags: [slotted]
+      summary: Edit a scheduled shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftUpdate"
+      responses:
+        "200":
+          description: Shift updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+    delete:
+      operationId: deleteShift
+      tags: [slotted]
+      summary: Delete a scheduled shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Shift deleted
+  /my-shifts:
+    get:
+      operationId: listMyShifts
+      tags: [slotted]
+      summary: List the signed-in employee's published upcoming shifts
+      parameters:
+        - name: fromDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Published shifts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Shift"
+  /availability:
+    get:
+      operationId: getAvailability
+      tags: [slotted]
+      summary: Get the signed-in employee's weekly availability
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Weekly availability
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Availability"
+    put:
+      operationId: updateAvailability
+      tags: [slotted]
+      summary: Save availability for a week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityUpdate"
+      responses:
+        "200":
+          description: Saved weekly availability
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Availability"
+  /requests:
+    get:
+      operationId: listRequests
+      tags: [slotted]
+      summary: List business requests for manager review or employee history
+      responses:
+        "200":
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleRequest"
+  /requests/time-off:
+    post:
+      operationId: createTimeOffRequest
+      tags: [slotted]
+      summary: Request time off
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimeOffInput"
+      responses:
+        "201":
+          description: Time-off request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleRequest"
+  /requests/trades:
+    post:
+      operationId: createTradeRequest
+      tags: [slotted]
+      summary: Offer a shift for trade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeInput"
+      responses:
+        "201":
+          description: Trade offer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleRequest"
+  /requests/{id}/claim:
+    post:
+      operationId: claimTrade
+      tags: [slotted]
+      summary: Offer to take a coworker's shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade claim created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleRequest"
+  /requests/{id}:
+    patch:
+      operationId: decideRequest
+      tags: [slotted]
+      summary: Approve or deny a staff request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestDecision"
+      responses:
+        "200":
+          description: Decision and any overlapping shifts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDecisionResult"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Role:
+      type: string
+      enum: [manager, employee]
+    RequestStatus:
+      type: string
+      enum: [pending, approved, denied]
+    Business:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        isDemo: { type: boolean }
+      required: [id, name, isDemo]
+    UserSession:
+      type: object
+      properties:
+        userId: { type: string }
+        email: { type: string }
+        name: { type: string }
+        business:
+          anyOf:
+            - $ref: "#/components/schemas/Business"
+            - type: "null"
+        role:
+          anyOf:
+            - $ref: "#/components/schemas/Role"
+            - type: "null"
+      required: [userId, email, name, business, role]
+    BusinessInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+      required: [name]
+    TeamMember:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { type: string, enum: [active, invited] }
+      required: [id, name, email, role, status]
+    InviteInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email }
+      required: [name, email]
+    InviteResult:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        inviteCode: { type: string }
+        status: { type: string, enum: [active, invited] }
+      required: [id, name, email, inviteCode, status]
+    AcceptInviteInput:
+      type: object
+      properties:
+        inviteCode: { type: string, minLength: 1 }
+      required: [inviteCode]
+    Shift:
+      type: object
+      properties:
+        id: { type: integer }
+        memberId: { type: integer }
+        memberName: { type: string }
+        date: { type: string, format: date }
+        startTime: { type: string }
+        endTime: { type: string }
+        position: { type: string }
+        note: { type: ["string", "null"] }
+        published: { type: boolean }
+      required: [id, memberId, memberName, date, startTime, endTime, position, note, published]
+    Schedule:
+      type: object
+      properties:
+        weekStart: { type: string, format: date }
+        published: { type: boolean }
+        employees:
+          type: array
+          items: { $ref: "#/components/schemas/TeamMember" }
+        shifts:
+          type: array
+          items: { $ref: "#/components/schemas/Shift" }
+      required: [weekStart, published, employees, shifts]
+    ShiftInput:
+      type: object
+      properties:
+        memberId: { type: integer }
+        date: { type: string, format: date }
+        startTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        endTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        position: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: string, maxLength: 500 }
+      required: [memberId, date, startTime, endTime, position]
+    ShiftUpdate:
+      type: object
+      properties:
+        memberId: { type: integer }
+        date: { type: string, format: date }
+        startTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        endTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        position: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: ["string", "null"], maxLength: 500 }
+    PublishInput:
+      type: object
+      properties:
+        weekStart: { type: string, format: date }
+      required: [weekStart]
+    Availability:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        status: { type: string, enum: [available, unavailable] }
+      required: [date, status]
+    AvailabilityDay:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        status: { type: string, enum: [available, unavailable] }
+      required: [date, status]
+    AvailabilityUpdate:
+      type: object
+      properties:
+        weekStart: { type: string, format: date }
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/AvailabilityDay" }
+      required: [weekStart, days]
+    ScheduleRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [time_off, trade] }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        requesterId: { type: integer }
+        requesterName: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: ["string", "null"] }
+        shiftId: { type: ["integer", "null"] }
+        shiftDate: { type: ["string", "null"], format: date }
+        shiftStartTime: { type: ["string", "null"] }
+        shiftEndTime: { type: ["string", "null"] }
+        shiftPosition: { type: ["string", "null"] }
+        claimantId: { type: ["integer", "null"] }
+        claimantName: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        overlapShifts:
+          type: array
+          items: { $ref: "#/components/schemas/Shift" }
+      required: [id, type, status, requesterId, requesterName, startDate, endDate, reason, shiftId, shiftDate, shiftStartTime, shiftEndTime, shiftPosition, claimantId, claimantName, createdAt, overlapShifts]
+    TimeOffInput:
+      type: object
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+      required: [startDate, endDate, reason]
+    TradeInput:
+      type: object
+      properties:
+        shiftId: { type: integer }
+      required: [shiftId]
+    RequestDecision:
+      type: object
+      properties:
+        status: { type: string, enum: [approved, denied] }
+      required: [status]
+    RequestDecisionResult:
+      type: object
+      properties:
+        request: { $ref: "#/components/schemas/ScheduleRequest" }
+        overlapShifts:
+          type: array
+          items: { $ref: "#/components/schemas/Shift" }
+      required: [request, overlapShifts]
+    DashboardSummary:
+      type: object
+      properties:
+        weekStart: { type: string, format: date }
+        published: { type: boolean }
+        shiftCount: { type: integer }
+        scheduledHours: { type: number }
+        employeeCount: { type: integer }
+        pendingRequests: { type: integer }
+      required: [weekStart, published, shiftCount, scheduledHours, employeeCount, pendingRequests]
+
