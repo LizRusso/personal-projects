@@ -176,7 +176,7 @@ function ErrorState({ onRetry, message = 'We couldn’t load this just now.' }: 
 function Brand({ dark = false }: { dark?: boolean }) {
   return <Link href="/" className="inline-flex items-center gap-2.5" data-testid="link-brand">
     <img src={`${basePath}/logo.svg`} alt="" className="h-8 w-8" />
-    <span className={`display-font text-[22px] font-extrabold tracking-[-.06em] ${dark ? 'text-white' : 'text-foreground'}`}>Clopen<span className="text-[#a9c855]">.</span></span>
+    <span className={`display-font text-[22px] font-extrabold tracking-[-.06em] ${dark ? 'text-white' : 'text-foreground'}`}>ReMise<span className="text-[#a9c855]">.</span></span>
   </Link>;
 }
 
@@ -225,7 +225,7 @@ function PublicHome() {
     <section className="bg-[#e9eddf] px-5 py-14 md:px-9 md:py-20">
       <div className="mx-auto grid max-w-[1180px] gap-8 md:grid-cols-[.8fr_1.2fr] md:items-end">
         <div><p className="eyebrow text-[#617246]">BUILT FOR THE EVERYDAY</p><h2 className="display-font mt-3 max-w-[440px] text-4xl font-extrabold leading-tight md:text-5xl">Good shifts make good days.</h2></div>
-        <p className="max-w-[560px] text-base leading-7 text-[#59624f]">The best schedule is the one nobody has to chase. Clopen keeps the plan clear for the people running the place and the people who make it work.</p>
+        <p className="max-w-[560px] text-base leading-7 text-[#59624f]">The best schedule is the one nobody has to chase. ReMise keeps the plan clear for the people running the place and the people who make it work.</p>
       </div>
       <div className="mx-auto mt-10 grid max-w-[1180px] gap-4 md:grid-cols-3">
         {[
@@ -266,7 +266,7 @@ function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const nav = user?.role === 'employee' ? employeeNav : managerNav;
   if (isLoading) return <div className="min-h-[100dvh] bg-background p-8"><LoadingBlock /></div>;
-  if (!user) return <div className="p-8"><ErrorState onRetry={() => window.location.reload()} message="We couldn’t find your Clopen account." /></div>;
+  if (!user) return <div className="p-8"><ErrorState onRetry={() => window.location.reload()} message="We couldn’t find your ReMise account." /></div>;
   return <div className="min-h-[100dvh] bg-background">
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col bg-sidebar text-sidebar-foreground md:flex">
       <div className="px-6 pb-8 pt-7"><Brand dark /></div>
@@ -728,20 +728,20 @@ function AcceptInvitePage() {
       <div className="mb-7 flex justify-center"><Brand /></div>
       <Show when="signed-in">
         <form onSubmit={submit} className="surface soft-shadow p-6 md:p-8">
-          <p className="eyebrow">A TEAM IS WAITING</p><h1 className="display-font mt-2 text-3xl font-extrabold">You’re invited.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the invite code from your manager to join their Clopen workspace.</p>
+          <p className="eyebrow">A TEAM IS WAITING</p><h1 className="display-font mt-2 text-3xl font-extrabold">You’re invited.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the invite code from your manager to join their ReMise workspace.</p>
           <label className="mt-6 block text-sm font-semibold">Invite code<input className="field mt-2" required value={code} onChange={e => setCode(e.target.value)} placeholder="Paste your invite code" data-testid="input-invite-code" /></label>
           {error && <p className="mt-3 text-sm text-destructive" role="alert" data-testid="status-invite-error">{error}</p>}
           <button className="btn-primary mt-5 w-full" disabled={accept.isPending || !code.trim()} data-testid="button-accept-invite">{accept.isPending ? 'Joining…' : 'Accept invitation'} <ArrowRight size={16} /></button>
         </form>
       </Show>
       <Show when="signed-out"><div className="surface p-7 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h1 className="display-font mt-4 text-2xl font-bold">Join your team.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in or create an account, then come back here to accept your invitation.</p><div className="mt-5 flex justify-center gap-2"><Link href={`/sign-in?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-secondary" data-testid="link-invite-sign-in">Sign in</Link><Link href={`/sign-up?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-primary" data-testid="link-invite-sign-up">Create account</Link></div></div></Show>
-      <Link href="/" className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-testid="link-invite-home"><ArrowLeft size={14} /> Back to Clopen</Link>
+      <Link href="/" className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-testid="link-invite-home"><ArrowLeft size={14} /> Back to ReMise</Link>
     </div>
   </div>;
 }
 
 function SignInPage() {
-  return <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-8"><div className="mb-5"><Brand /></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>;
+  return <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-8"><div className="mb-5"><Brand /></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />{import.meta.env.DEV && <p className="mt-4 max-w-[440px] text-center text-sm text-muted-foreground" data-testid="text-dev-verification-code">Demo verification code: <strong>424242</strong>. Enter it on the next screen; you don’t need to check your inbox.</p>}</div>;
 }
 function SignUpPage() {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-8"><div className="mb-5"><Brand /></div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div>;
@@ -777,7 +777,7 @@ function Router() {
     signUpUrl={`${basePath}/sign-up`}
     localization={{
       signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to see what’s on this week.' } },
-      signUp: { start: { title: 'Make room for a better week', subtitle: 'Create your Clopen account.' } },
+      signUp: { start: { title: 'Make room for a better week', subtitle: 'Create your ReMise account.' } },
     }}
     routerPush={(to: string) => setLocation(stripBase(to))}
     routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}
