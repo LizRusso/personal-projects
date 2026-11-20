@@ -193,7 +193,7 @@ function PublicHome() {
       <div className="animate-rise">
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dce5c5] bg-[#eff3e5] px-3.5 py-2 text-xs font-semibold text-[#4c6030]"><span className="h-2 w-2 rounded-full bg-[#a9c855]" /> Schedules that work like your shop does</div>
         <h1 className="display-font max-w-[670px] text-[clamp(3.5rem,8vw,6.6rem)] font-extrabold leading-[.98]">ReMise</h1>
-        <p className="mt-7 max-w-[510px] text-lg leading-8 text-muted-foreground">Your shifts, en place. Scheduling for those who…</p>
+        <p className="mt-7 max-w-[510px] text-lg leading-8 text-muted-foreground">Your shifts, en place.</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link href="/sign-up" className="btn-primary px-5 py-3" data-testid="link-start-scheduling">Start scheduling <ArrowRight size={16} /></Link>
           <span className="text-sm text-muted-foreground">For the places that know your name.</span>
