@@ -198,7 +198,8 @@ export const GetScheduleResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 
@@ -230,7 +231,8 @@ export const PublishScheduleResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 
@@ -252,7 +254,8 @@ export const CreateShiftBody = zod.object({
   "startTime": zod.string().regex(createShiftBodyStartTimeRegExp),
   "endTime": zod.string().regex(createShiftBodyEndTimeRegExp),
   "position": zod.string().min(1).max(createShiftBodyPositionMax),
-  "note": zod.string().max(createShiftBodyNoteMax).optional()
+  "note": zod.string().max(createShiftBodyNoteMax).optional(),
+  "overrideAvailability": zod.boolean().optional()
 })
 
 export const CreateShiftResponse = zod.object({
@@ -264,7 +267,8 @@ export const CreateShiftResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 })
 
 
@@ -289,7 +293,8 @@ export const UpdateShiftBody = zod.object({
   "startTime": zod.string().regex(updateShiftBodyStartTimeRegExp).optional(),
   "endTime": zod.string().regex(updateShiftBodyEndTimeRegExp).optional(),
   "position": zod.string().min(1).max(updateShiftBodyPositionMax).optional(),
-  "note": zod.string().max(updateShiftBodyNoteMax).nullish()
+  "note": zod.string().max(updateShiftBodyNoteMax).nullish(),
+  "overrideAvailability": zod.boolean().optional()
 })
 
 export const UpdateShiftResponse = zod.object({
@@ -301,7 +306,8 @@ export const UpdateShiftResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 })
 
 
@@ -331,7 +337,8 @@ export const ListMyShiftsResponseItem = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 })
 export const ListMyShiftsResponse = zod.array(ListMyShiftsResponseItem)
 
@@ -407,7 +414,8 @@ export const ListRequestsResponseItem = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 export const ListRequestsResponse = zod.array(ListRequestsResponseItem)
@@ -462,7 +470,8 @@ export const CreateTimeOffRequestResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 
@@ -533,7 +542,8 @@ export const CreateTradeRequestResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 
@@ -581,7 +591,8 @@ export const ClaimTradeResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 
@@ -634,7 +645,8 @@ export const DecideRequestResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 }),
   "overlapShifts": zod.array(zod.object({
@@ -646,7 +658,8 @@ export const DecideRequestResponse = zod.object({
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
-  "published": zod.boolean()
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional()
 }))
 })
 

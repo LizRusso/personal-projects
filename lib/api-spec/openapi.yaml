@@ -216,6 +216,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Shift"
+        "409":
+          description: Availability or double-booking conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftConflict"
   /shifts/{id}:
     patch:
       operationId: updateShift
@@ -240,6 +246,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Shift"
+        "409":
+          description: Availability or double-booking conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftConflict"
     delete:
       operationId: deleteShift
       tags: [slotted]
@@ -511,7 +523,18 @@ components:
         position: { type: string }
         note: { type: ["string", "null"] }
         published: { type: boolean }
+        availabilityConflict: { type: boolean }
       required: [id, memberId, memberName, date, startTime, endTime, position, note, published]
+    ShiftConflict:
+      type: object
+      properties:
+        code: { type: string, enum: [EMPLOYEE_UNAVAILABLE, SHIFT_OVERLAP] }
+        error: { type: string }
+        employeeName: { type: ["string", "null"] }
+        date: { type: ["string", "null"], format: date }
+        overlapStartTime: { type: ["string", "null"] }
+        overlapEndTime: { type: ["string", "null"] }
+      required: [code, error, employeeName, date, overlapStartTime, overlapEndTime]
     Schedule:
       type: object
       properties:
@@ -533,6 +556,7 @@ components:
         endTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
         position: { type: string, minLength: 1, maxLength: 80 }
         note: { type: string, maxLength: 500 }
+        overrideAvailability: { type: boolean }
       required: [memberId, date, startTime, endTime, position]
     ShiftUpdate:
       type: object
@@ -543,6 +567,7 @@ components:
         endTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
         position: { type: string, minLength: 1, maxLength: 80 }
         note: { type: ["string", "null"], maxLength: 500 }
+        overrideAvailability: { type: boolean }
     PublishInput:
       type: object
       properties:

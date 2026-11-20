@@ -36,6 +36,8 @@ export * from './scheduleRequest';
 export * from './scheduleRequestTradeMode';
 export * from './scheduleRequestType';
 export * from './shift';
+export * from './shiftConflict';
+export * from './shiftConflictCode';
 export * from './shiftInput';
 export * from './shiftUpdate';
 export * from './teamMember';

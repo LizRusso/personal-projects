@@ -19,6 +19,7 @@ import {
 } from "@workspace/api-zod";
 import {
   db,
+  availabilityTable,
   membersTable,
   requestsTable,
   scheduleWeeksTable,
@@ -52,7 +53,7 @@ async function getSchedulePayload(businessId: number, weekStart: string) {
     )
     .limit(1);
 
-  const [employees, shiftRows] = await Promise.all([
+  const [employees, shiftRows, unavailableRows] = await Promise.all([
     db
       .select()
       .from(membersTable)
@@ -75,7 +76,17 @@ async function getSchedulePayload(businessId: number, weekStart: string) {
         ),
       )
       .orderBy(shiftsTable.date, shiftsTable.startTime),
+    db
+      .select({ memberId: availabilityTable.memberId, date: availabilityTable.date })
+      .from(availabilityTable)
+      .where(and(
+        eq(availabilityTable.businessId, businessId),
+        eq(availabilityTable.status, "unavailable"),
+        gte(availabilityTable.date, weekStart),
+        lte(availabilityTable.date, weekEnd),
+      )),
   ]);
+  const unavailableKeys = new Set(unavailableRows.map((row) => `${row.memberId}:${row.date}`));
 
   return {
     weekStart,
@@ -87,7 +98,10 @@ async function getSchedulePayload(businessId: number, weekStart: string) {
       role: "employee" as const,
       status: employee.status === "invited" ? ("invited" as const) : ("active" as const),
     })),
-    shifts: shiftRows.map(({ shift, memberName }) => shiftResponse(shift, memberName)),
+    shifts: shiftRows.map(({ shift, memberName }) => ({
+      ...shiftResponse(shift, memberName),
+      availabilityConflict: unavailableKeys.has(`${shift.memberId}:${shift.date}`),
+    })),
   };
 }
 
@@ -101,9 +115,9 @@ async function setWeekDraft(businessId: number, weekStart: string): Promise<void
     });
 }
 
-async function memberIsEmployee(businessId: number, memberId: number): Promise<boolean> {
+async function getEmployee(businessId: number, memberId: number) {
   const [member] = await db
-    .select({ id: membersTable.id })
+    .select({ id: membersTable.id, name: membersTable.name })
     .from(membersTable)
     .where(
       and(
@@ -113,7 +127,70 @@ async function memberIsEmployee(businessId: number, memberId: number): Promise<b
       ),
     )
     .limit(1);
-  return Boolean(member);
+  return member ?? null;
+}
+
+function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function shiftIntervalsOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  const startAMinutes = toMinutes(startA);
+  const startBMinutes = toMinutes(startB);
+  let endAMinutes = toMinutes(endA);
+  let endBMinutes = toMinutes(endB);
+  if (endAMinutes <= startAMinutes) endAMinutes += 24 * 60;
+  if (endBMinutes <= startBMinutes) endBMinutes += 24 * 60;
+  return startAMinutes < endBMinutes && startBMinutes < endAMinutes;
+}
+
+async function findOverlappingShift(
+  businessId: number,
+  memberId: number,
+  date: string,
+  startTime: string,
+  endTime: string,
+  ignoreId?: number,
+) {
+  const existingShifts = await db
+    .select()
+    .from(shiftsTable)
+    .where(and(
+      eq(shiftsTable.businessId, businessId),
+      eq(shiftsTable.memberId, memberId),
+      eq(shiftsTable.date, date),
+    ))
+    .orderBy(shiftsTable.startTime);
+  return existingShifts.find((item) =>
+    item.id !== ignoreId
+    && shiftIntervalsOverlap(startTime, endTime, item.startTime, item.endTime),
+  ) ?? null;
+}
+
+async function isUnavailable(businessId: number, memberId: number, date: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: availabilityTable.id })
+    .from(availabilityTable)
+    .where(and(
+      eq(availabilityTable.businessId, businessId),
+      eq(availabilityTable.memberId, memberId),
+      eq(availabilityTable.date, date),
+      eq(availabilityTable.status, "unavailable"),
+    ))
+    .limit(1);
+  return Boolean(row);
+}
+
+function conflictResponse(
+  code: "EMPLOYEE_UNAVAILABLE" | "SHIFT_OVERLAP",
+  message: string,
+  employeeName: string | null,
+  date: string | null,
+  overlapStartTime: string | null = null,
+  overlapEndTime: string | null = null,
+) {
+  return { code, error: message, employeeName, date, overlapStartTime, overlapEndTime };
 }
 
 router.get("/dashboard", async (req, res): Promise<void> => {
@@ -261,8 +338,33 @@ router.post("/shifts", async (req, res): Promise<void> => {
     res.status(400).json({ error: "A shift must have a non-zero duration." });
     return;
   }
-  if (!(await memberIsEmployee(manager.businessId, body.data.memberId))) {
+  const employee = await getEmployee(manager.businessId, body.data.memberId);
+  if (!employee) {
     res.status(400).json({ error: "Choose an employee on this team." });
+    return;
+  }
+
+  const overlap = await findOverlappingShift(
+    manager.businessId, body.data.memberId, body.data.date, body.data.startTime, body.data.endTime,
+  );
+  if (overlap) {
+    res.status(409).json(conflictResponse(
+      "SHIFT_OVERLAP",
+      `This overlaps another shift from ${overlap.startTime} to ${overlap.endTime}.`,
+      employee.name,
+      body.data.date,
+      overlap.startTime,
+      overlap.endTime,
+    ));
+    return;
+  }
+  if (!body.data.overrideAvailability && await isUnavailable(manager.businessId, body.data.memberId, body.data.date)) {
+    res.status(409).json(conflictResponse(
+      "EMPLOYEE_UNAVAILABLE",
+      `${employee.name} marked themselves unavailable that day.`,
+      employee.name,
+      body.data.date,
+    ));
     return;
   }
 
@@ -332,13 +434,40 @@ router.patch("/shifts/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "A shift must have a non-zero duration." });
     return;
   }
-  if (!(await memberIsEmployee(manager.businessId, memberId))) {
+  const employee = await getEmployee(manager.businessId, memberId);
+  if (!employee) {
     res.status(400).json({ error: "Choose an employee on this team." });
     return;
   }
 
+  const overlap = await findOverlappingShift(
+    manager.businessId, memberId, date, startTime, endTime, existing.id,
+  );
+  if (overlap) {
+    res.status(409).json(conflictResponse(
+      "SHIFT_OVERLAP",
+      `This overlaps another shift from ${overlap.startTime} to ${overlap.endTime}.`,
+      employee.name,
+      date,
+      overlap.startTime,
+      overlap.endTime,
+    ));
+    return;
+  }
+  if (!body.data.overrideAvailability && await isUnavailable(manager.businessId, memberId, date)) {
+    res.status(409).json(conflictResponse(
+      "EMPLOYEE_UNAVAILABLE",
+      `${employee.name} marked themselves unavailable that day.`,
+      employee.name,
+      date,
+    ));
+    return;
+  }
+
+  const { overrideAvailability: _overrideAvailability, ...shiftChanges } = body.data;
+  void _overrideAvailability;
   const update = {
-    ...body.data,
+    ...shiftChanges,
     memberId,
     date,
     weekStart: weekStartFor(date),

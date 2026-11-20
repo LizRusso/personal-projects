@@ -38,6 +38,7 @@ import type {
   Schedule,
   ScheduleRequest,
   Shift,
+  ShiftConflict,
   ShiftInput,
   ShiftUpdate,
   TeamMember,
@@ -1032,7 +1033,7 @@ return customFetch<Shift>(getCreateShiftUrl(),
 
 export const getCreateShiftMutationKey = () => ['createShift'] as const;
 
-export const getCreateShiftMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateShiftMutationOptions = <TError = ErrorType<ShiftConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShift>>, TError,CreateShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createShift>>, TError,CreateShiftMutationVariables, TContext> => {
 
@@ -1061,13 +1062,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateShiftMutationResult = NonNullable<Awaited<ReturnType<typeof createShift>>>
     export type CreateShiftMutationBody = BodyType<ShiftInput>
-    export type CreateShiftMutationError = ErrorType<unknown>
+    export type CreateShiftMutationError = ErrorType<ShiftConflict>
     export type CreateShiftMutationVariables = {data: BodyType<ShiftInput>}
 
     /**
  * @summary Add a draft shift
  */
-export const useCreateShift = <TError = ErrorType<unknown>,
+export const useCreateShift = <TError = ErrorType<ShiftConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShift>>, TError,CreateShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createShift>>,
@@ -1121,7 +1122,7 @@ return customFetch<Shift>(getUpdateShiftUrl(id),
 
 export const getUpdateShiftMutationKey = () => ['updateShift'] as const;
 
-export const getUpdateShiftMutationOptions = <TError = ErrorType<unknown>,
+export const getUpdateShiftMutationOptions = <TError = ErrorType<ShiftConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShift>>, TError,UpdateShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateShift>>, TError,UpdateShiftMutationVariables, TContext> => {
 
@@ -1150,13 +1151,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateShiftMutationResult = NonNullable<Awaited<ReturnType<typeof updateShift>>>
     export type UpdateShiftMutationBody = BodyType<ShiftUpdate>
-    export type UpdateShiftMutationError = ErrorType<unknown>
+    export type UpdateShiftMutationError = ErrorType<ShiftConflict>
     export type UpdateShiftMutationVariables = {id: number;data: BodyType<ShiftUpdate>}
 
     /**
  * @summary Edit a scheduled shift
  */
-export const useUpdateShift = <TError = ErrorType<unknown>,
+export const useUpdateShift = <TError = ErrorType<ShiftConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShift>>, TError,UpdateShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateShift>>,

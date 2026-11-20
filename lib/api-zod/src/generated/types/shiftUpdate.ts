@@ -23,4 +23,5 @@ export interface ShiftUpdate {
      * @nullable
      */
   note?: string | null;
+  overrideAvailability?: boolean;
 }

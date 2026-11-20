@@ -149,6 +149,28 @@ export interface Shift {
   /** @nullable */
   note: string | null;
   published: boolean;
+  availabilityConflict?: boolean;
+}
+
+export type ShiftConflictCode = typeof ShiftConflictCode[keyof typeof ShiftConflictCode];
+
+
+export const ShiftConflictCode = {
+  EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
+  SHIFT_OVERLAP: 'SHIFT_OVERLAP',
+} as const;
+
+export interface ShiftConflict {
+  code: ShiftConflictCode;
+  error: string;
+  /** @nullable */
+  employeeName: string | null;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  overlapStartTime: string | null;
+  /** @nullable */
+  overlapEndTime: string | null;
 }
 
 export interface Schedule {
@@ -172,6 +194,7 @@ export interface ShiftInput {
   position: string;
   /** @maxLength 500 */
   note?: string;
+  overrideAvailability?: boolean;
 }
 
 export interface ShiftUpdate {
@@ -191,6 +214,7 @@ export interface ShiftUpdate {
      * @nullable
      */
   note?: string | null;
+  overrideAvailability?: boolean;
 }
 
 export interface PublishInput {

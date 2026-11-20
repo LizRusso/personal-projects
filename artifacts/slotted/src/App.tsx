@@ -15,7 +15,7 @@ import {
   type Shift, type TeamMember, type ScheduleRequest, type Availability,
 } from '@workspace/api-client-react';
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2,
+  AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2,
   ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Copy, FileClock, LayoutDashboard,
   LogOut, Menu, Plus, Send, Settings2, ShieldCheck, Sparkles, Store, Users, X, XCircle,
 } from 'lucide-react';
@@ -420,6 +420,7 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
   const [position, setPosition] = useState(shift?.position ?? '');
   const [note, setNote] = useState(shift?.note ?? '');
   const [error, setError] = useState('');
+  const [availabilityConflict, setAvailabilityConflict] = useState<{ employeeName: string; date: string } | null>(null);
   const client = useQueryClient();
   const create = useCreateShift();
   const update = useUpdateShift();
@@ -430,15 +431,28 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
     onSaved();
   };
   const pending = create.isPending || update.isPending;
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const save = (overrideAvailability = false) => {
     if (!memberId || !position.trim()) { setError('Choose a teammate and add a shift role.'); return; }
     if (startTime === endTime) { setError('Start and end time can’t be the same. Overnight shifts are okay.'); return; }
-    const body = { memberId: Number(memberId), date, startTime, endTime, position: position.trim(), note: note.trim() || undefined };
-    const callbacks = { onSuccess: invalidate, onError: () => setError('Couldn’t save this shift. Please try again.') };
+    const body = { memberId: Number(memberId), date, startTime, endTime, position: position.trim(), note: note.trim() || undefined, ...(overrideAvailability ? { overrideAvailability: true } : {}) };
+    const callbacks = {
+      onSuccess: invalidate,
+      onError: (failure: unknown) => {
+        const data = (failure as { data?: unknown } | null)?.data;
+        const conflict = data && typeof data === 'object' ? data as { code?: string; error?: string; employeeName?: string | null; date?: string | null } : null;
+        if (!overrideAvailability && conflict?.code === 'EMPLOYEE_UNAVAILABLE') {
+          setError('');
+          setAvailabilityConflict({ employeeName: conflict.employeeName || employees.find(item => item.id === Number(memberId))?.name || 'This employee', date: conflict.date || date });
+          return;
+        }
+        setAvailabilityConflict(null);
+        setError(conflict?.error || 'Couldn’t save this shift. Please try again.');
+      },
+    };
     if (shift) update.mutate({ id: shift.id, data: body }, callbacks);
     else create.mutate({ data: body }, callbacks);
   };
+  const submit = (e: FormEvent) => { e.preventDefault(); setError(''); setAvailabilityConflict(null); save(); };
   return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#17212b]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <form onSubmit={submit} className="w-full max-w-lg rounded-t-3xl border border-border bg-card p-5 shadow-2xl sm:rounded-3xl sm:p-7" role="dialog" aria-modal="true" aria-labelledby="shift-dialog-title">
       <div className="flex items-start justify-between"><div><p className="eyebrow">{shift ? 'MAKE A CHANGE' : 'ADD TO THE WEEK'}</p><h2 id="shift-dialog-title" className="display-font mt-1 text-2xl font-bold">{shift ? 'Edit shift' : 'New shift'}</h2></div><button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl hover:bg-muted" data-testid="button-close-shift-dialog"><X size={17} /></button></div>
@@ -450,7 +464,8 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
         <label className="text-sm font-semibold sm:col-span-2">Position<input className="field mt-2" value={position} onChange={e => setPosition(e.target.value)} placeholder="e.g. Bartender" maxLength={80} required data-testid="input-shift-position" /></label>
         <label className="text-sm font-semibold sm:col-span-2">Note <span className="font-normal text-muted-foreground">(optional)</span><input className="field mt-2" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything your teammate should know" maxLength={500} data-testid="input-shift-note" /></label>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive" data-testid="text-shift-error">{error}</p>}
+      {availabilityConflict && <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert" data-testid="warning-employee-unavailable"><p><strong>{availabilityConflict.employeeName}</strong> marked themselves unavailable on {dateLabel(availabilityConflict.date)}. Schedule anyway?</p><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setAvailabilityConflict(null)} className="btn-secondary" data-testid="button-cancel-unavailable-override">Cancel</button><button type="button" onClick={() => { setAvailabilityConflict(null); save(true); }} disabled={pending} className="btn-primary" data-testid="button-schedule-anyway">{pending ? 'Saving…' : 'Schedule anyway'}</button></div></div>}
       <div className="mt-6 flex justify-between gap-3">
         {shift ? <button type="button" onClick={onDelete} className="rounded-xl px-3 py-2 text-sm font-semibold text-destructive hover:bg-[#f7e9e6]" data-testid="button-delete-shift">Delete shift</button> : <span />}
         <div className="ml-auto flex gap-2"><button type="button" className="btn-secondary" onClick={onClose} data-testid="button-cancel-shift">Cancel</button><button className="btn-primary" disabled={pending} data-testid="button-save-shift">{pending ? 'Saving…' : shift ? 'Save changes' : 'Add shift'}</button></div>
@@ -514,7 +529,7 @@ function SchedulePage() {
               const dayStr = dateKey(day);
               const onDay = shifts.filter(shift => shift.memberId === member.id && shift.date.slice(0, 10) === dayStr);
               return <div key={dayStr} className="group border-l border-border p-1.5">
-                <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className="w-full rounded-lg bg-[#edf1e2] px-2 py-2 text-left transition hover:bg-[#e4ebd3]" data-testid={`button-edit-shift-${shift.id}`}><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shiftTimeLabel(shift.startTime, shift.endTime)}</span></button>)}</div>
+                 <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className={`w-full rounded-lg px-2 py-2 text-left transition ${shift.availabilityConflict ? 'border border-amber-300 bg-amber-50 hover:bg-amber-100' : 'bg-[#edf1e2] hover:bg-[#e4ebd3]'}`} data-testid={`button-edit-shift-${shift.id}`}><span className="flex items-center justify-between gap-1"><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span>{shift.availabilityConflict && <AlertTriangle size={13} className="shrink-0 text-amber-700" aria-label="Employee unavailable this day" />}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shiftTimeLabel(shift.startTime, shift.endTime)}</span></button>)}</div>
                 <button onClick={() => setEditor({ date: dayStr })} aria-label={`Add shift for ${member.name} on ${dateLabel(dayStr)}`} className="mt-1 flex min-h-7 w-full items-center justify-center rounded-lg text-muted-foreground/0 transition hover:bg-muted hover:text-muted-foreground group-hover:text-muted-foreground" data-testid={`button-add-shift-${member.id}-${dayStr}`}><Plus size={14} /></button>
               </div>;
             })}

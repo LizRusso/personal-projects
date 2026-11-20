@@ -20,4 +20,5 @@ export interface ShiftInput {
   position: string;
   /** @maxLength 500 */
   note?: string;
+  overrideAvailability?: boolean;
 }

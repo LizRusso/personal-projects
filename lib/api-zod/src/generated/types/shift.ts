@@ -17,4 +17,5 @@ export interface Shift {
   /** @nullable */
   note: string | null;
   published: boolean;
+  availabilityConflict?: boolean;
 }
