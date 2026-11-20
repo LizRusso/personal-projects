@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { InviteResultJobTitle } from './inviteResultJobTitle';
 import type { InviteResultStatus } from './inviteResultStatus';
 
 export interface InviteResult {
@@ -12,5 +13,6 @@ export interface InviteResult {
   name: string;
   email: string;
   inviteCode: string;
+  jobTitle: InviteResultJobTitle;
   status: InviteResultStatus;
 }

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { InviteInputJobTitle } from './inviteInputJobTitle';
 
 export interface InviteInput {
   /**
@@ -13,4 +14,5 @@ export interface InviteInput {
      */
   name: string;
   email: string;
+  jobTitle: InviteInputJobTitle;
 }

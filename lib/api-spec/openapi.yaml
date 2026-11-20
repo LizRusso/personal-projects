@@ -82,6 +82,30 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TeamMember"
+  /team/{id}:
+    patch:
+      operationId: updateTeamMemberTitle
+      tags: [slotted]
+      summary: Update an employee job title
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMemberUpdate"
+      responses:
+        "200":
+          description: Updated team member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
   /team/invites:
     post:
       operationId: createTeamInvite
@@ -322,11 +346,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ScheduleRequest"
+  /requests/trades/shifts:
+    get:
+      operationId: listTradeEligibleShifts
+      tags: [slotted]
+      summary: List published shifts available for a swap
+      responses:
+        "200":
+          description: Eligible shifts from other team members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TradeEligibleShift"
   /requests/trades:
     post:
       operationId: createTradeRequest
       tags: [slotted]
-      summary: Offer a shift for trade
+      summary: Create a shift swap, handoff, or open pickup request
       requestBody:
         required: true
         content:
@@ -431,14 +469,21 @@ components:
         name: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
+        jobTitle: { type: ["string", "null"], enum: [Barback, Bartender, Management, null] }
         status: { type: string, enum: [active, invited] }
-      required: [id, name, email, role, status]
+      required: [id, name, email, role, jobTitle, status]
     InviteInput:
       type: object
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
         email: { type: string, format: email }
-      required: [name, email]
+        jobTitle: { type: string, enum: [Barback, Bartender] }
+      required: [name, email, jobTitle]
+    TeamMemberUpdate:
+      type: object
+      properties:
+        jobTitle: { type: string, enum: [Barback, Bartender] }
+      required: [jobTitle]
     InviteResult:
       type: object
       properties:
@@ -446,8 +491,9 @@ components:
         name: { type: string }
         email: { type: string }
         inviteCode: { type: string }
+        jobTitle: { type: string, enum: [Barback, Bartender] }
         status: { type: string, enum: [active, invited] }
-      required: [id, name, email, inviteCode, status]
+      required: [id, name, email, inviteCode, jobTitle, status]
     AcceptInviteInput:
       type: object
       properties:
@@ -540,11 +586,32 @@ components:
         shiftPosition: { type: ["string", "null"] }
         claimantId: { type: ["integer", "null"] }
         claimantName: { type: ["string", "null"] }
+        tradeMode: { type: ["string", "null"], enum: [swap, handoff, open_pickup, null] }
+        counterShiftId: { type: ["integer", "null"] }
+        counterShiftDate: { type: ["string", "null"], format: date }
+        counterShiftStartTime: { type: ["string", "null"] }
+        counterShiftEndTime: { type: ["string", "null"] }
+        counterShiftPosition: { type: ["string", "null"] }
+        counterMemberId: { type: ["integer", "null"] }
+        counterMemberName: { type: ["string", "null"] }
+        recipientId: { type: ["integer", "null"] }
+        recipientName: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
         overlapShifts:
           type: array
           items: { $ref: "#/components/schemas/Shift" }
-      required: [id, type, status, requesterId, requesterName, startDate, endDate, reason, shiftId, shiftDate, shiftStartTime, shiftEndTime, shiftPosition, claimantId, claimantName, createdAt, overlapShifts]
+      required: [id, type, status, requesterId, requesterName, startDate, endDate, reason, shiftId, shiftDate, shiftStartTime, shiftEndTime, shiftPosition, claimantId, claimantName, tradeMode, counterShiftId, counterShiftDate, counterShiftStartTime, counterShiftEndTime, counterShiftPosition, counterMemberId, counterMemberName, recipientId, recipientName, createdAt, overlapShifts]
+    TradeEligibleShift:
+      type: object
+      properties:
+        id: { type: integer }
+        memberId: { type: integer }
+        memberName: { type: string }
+        date: { type: string, format: date }
+        startTime: { type: string }
+        endTime: { type: string }
+        position: { type: string }
+      required: [id, memberId, memberName, date, startTime, endTime, position]
     TimeOffInput:
       type: object
       properties:
@@ -556,7 +623,11 @@ components:
       type: object
       properties:
         shiftId: { type: integer }
-      required: [shiftId]
+        mode: { type: string, enum: [swap, handoff, open_pickup] }
+        counterShiftId: { type: integer }
+        recipientId: { type: integer }
+        reason: { type: string, maxLength: 500 }
+      required: [shiftId, mode]
     RequestDecision:
       type: object
       properties:

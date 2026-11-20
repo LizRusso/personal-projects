@@ -5,7 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TradeInputMode } from './tradeInputMode';
 
 export interface TradeInput {
   shiftId: number;
+  mode: TradeInputMode;
+  counterShiftId?: number;
+  recipientId?: number;
+  /** @maxLength 500 */
+  reason?: string;
 }

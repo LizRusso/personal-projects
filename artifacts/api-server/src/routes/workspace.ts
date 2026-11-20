@@ -10,6 +10,9 @@ import {
   CreateTeamInviteResponse,
   GetCurrentUserResponse,
   ListTeamResponse,
+  UpdateTeamMemberTitleBody,
+  UpdateTeamMemberTitleParams,
+  UpdateTeamMemberTitleResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -32,6 +35,7 @@ function memberResponse(member: typeof membersTable.$inferSelect) {
     name: member.name,
     email: member.email,
     role: member.role === "manager" ? "manager" : "employee",
+    jobTitle: member.role === "manager" ? "Management" : member.jobTitle,
     status: member.status === "invited" ? "invited" : "active",
   };
 }
@@ -73,6 +77,7 @@ router.post("/businesses", async (req, res): Promise<void> => {
       name: profile.name,
       email: profile.email,
       role: "manager",
+      jobTitle: "Management",
       status: "active",
     });
   });
@@ -126,7 +131,7 @@ router.post("/demo/claim", async (req, res): Promise<void> => {
   const profile = await getClerkProfile(userId);
   await db
     .update(membersTable)
-    .set({ clerkUserId: userId, name: profile.name, email: profile.email })
+    .set({ clerkUserId: userId, name: profile.name, email: profile.email, jobTitle: "Management" })
     .where(eq(membersTable.id, demoManager.id));
 
   res.json(ClaimDemoWorkspaceResponse.parse(await currentSession(userId)));
@@ -145,6 +150,33 @@ router.get("/team", async (req, res): Promise<void> => {
     .orderBy(membersTable.name);
 
   res.json(ListTeamResponse.parse(members.map(memberResponse)));
+});
+
+router.patch("/team/:id", async (req, res): Promise<void> => {
+  const userId = rejectUnauthenticated(req, res);
+  if (!userId) return;
+  const manager = await requireMember(userId, res, "manager");
+  if (!manager) return;
+  const params = UpdateTeamMemberTitleParams.safeParse(req.params);
+  const body = UpdateTeamMemberTitleBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Choose a valid employee and job title." });
+    return;
+  }
+  const [updated] = await db
+    .update(membersTable)
+    .set({ jobTitle: body.data.jobTitle })
+    .where(and(
+      eq(membersTable.id, params.data.id),
+      eq(membersTable.businessId, manager.businessId),
+      eq(membersTable.role, "employee"),
+    ))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "Employee not found." });
+    return;
+  }
+  res.json(UpdateTeamMemberTitleResponse.parse(memberResponse(updated)));
 });
 
 router.post("/team/invites", async (req, res): Promise<void> => {
@@ -182,6 +214,7 @@ router.post("/team/invites", async (req, res): Promise<void> => {
       name: body.data.name.trim(),
       email,
       role: "employee",
+      jobTitle: body.data.jobTitle,
       status: "invited",
       inviteCode,
     })

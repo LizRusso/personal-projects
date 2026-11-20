@@ -41,7 +41,9 @@ import type {
   ShiftInput,
   ShiftUpdate,
   TeamMember,
+  TeamMemberUpdate,
   TimeOffInput,
+  TradeEligibleShift,
   TradeInput,
   UserSession
 } from './api.schemas';
@@ -466,6 +468,95 @@ export function useListTeam<TData = Awaited<ReturnType<typeof listTeam>>, TError
 
 
 
+
+export const getUpdateTeamMemberTitleUrl = (id: number,) => {
+
+
+
+
+  return `/api/team/${id}`
+}
+
+/**
+ * @summary Update an employee job title
+ */
+export const updateTeamMemberTitle = async (id: number,
+    teamMemberUpdate: TeamMemberUpdate, options?: Parameters<typeof customFetch>[1]): Promise<TeamMember> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TeamMember>(getUpdateTeamMemberTitleUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(teamMemberUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateTeamMemberTitleMutationKey = () => ['updateTeamMemberTitle'] as const;
+
+export const getUpdateTeamMemberTitleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberTitle>>, TError,UpdateTeamMemberTitleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberTitle>>, TError,UpdateTeamMemberTitleMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTeamMemberTitleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTeamMemberTitle>>, UpdateTeamMemberTitleMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateTeamMemberTitle(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTeamMemberTitleMutationResult = NonNullable<Awaited<ReturnType<typeof updateTeamMemberTitle>>>
+    export type UpdateTeamMemberTitleMutationBody = BodyType<TeamMemberUpdate>
+    export type UpdateTeamMemberTitleMutationError = ErrorType<unknown>
+    export type UpdateTeamMemberTitleMutationVariables = {id: number;data: BodyType<TeamMemberUpdate>}
+
+    /**
+ * @summary Update an employee job title
+ */
+export const useUpdateTeamMemberTitle = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberTitle>>, TError,UpdateTeamMemberTitleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTeamMemberTitle>>,
+        TError,
+        UpdateTeamMemberTitleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTeamMemberTitleMutationOptions(options));
+    }
 
 export const getCreateTeamInviteUrl = () => {
 
@@ -1571,6 +1662,83 @@ export const useCreateTimeOffRequest = <TError = ErrorType<unknown>,
       return useMutation(getCreateTimeOffRequestMutationOptions(options));
     }
 
+export const getListTradeEligibleShiftsUrl = () => {
+
+
+
+
+  return `/api/requests/trades/shifts`
+}
+
+/**
+ * @summary List published shifts available for a swap
+ */
+export const listTradeEligibleShifts = async ( options?: Parameters<typeof customFetch>[1]): Promise<TradeEligibleShift[]> => {
+
+  return customFetch<TradeEligibleShift[]>(getListTradeEligibleShiftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTradeEligibleShiftsQueryKey = () => {
+    return [
+    `/api/requests/trades/shifts`
+    ] as const;
+    }
+
+
+export const getListTradeEligibleShiftsQueryOptions = <TData = Awaited<ReturnType<typeof listTradeEligibleShifts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTradeEligibleShifts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTradeEligibleShiftsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTradeEligibleShifts>>> = ({ signal }) => listTradeEligibleShifts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTradeEligibleShifts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTradeEligibleShiftsQueryResult = NonNullable<Awaited<ReturnType<typeof listTradeEligibleShifts>>>
+export type ListTradeEligibleShiftsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List published shifts available for a swap
+ */
+
+export function useListTradeEligibleShifts<TData = Awaited<ReturnType<typeof listTradeEligibleShifts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTradeEligibleShifts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTradeEligibleShiftsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCreateTradeRequestUrl = () => {
 
 
@@ -1580,7 +1748,7 @@ export const getCreateTradeRequestUrl = () => {
 }
 
 /**
- * @summary Offer a shift for trade
+ * @summary Create a shift swap, handoff, or open pickup request
  */
 export const createTradeRequest = async (tradeInput: TradeInput, options?: Parameters<typeof customFetch>[1]): Promise<ScheduleRequest> => {
 
@@ -1646,7 +1814,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateTradeRequestMutationVariables = {data: BodyType<TradeInput>}
 
     /**
- * @summary Offer a shift for trade
+ * @summary Create a shift swap, handoff, or open pickup request
  */
 export const useCreateTradeRequest = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTradeRequest>>, TError,CreateTradeRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Role } from './role';
+import type { TeamMemberJobTitle } from './teamMemberJobTitle';
 import type { TeamMemberStatus } from './teamMemberStatus';
 
 export interface TeamMember {
@@ -13,5 +14,7 @@ export interface TeamMember {
   name: string;
   email: string;
   role: Role;
+  /** @nullable */
+  jobTitle: TeamMemberJobTitle;
   status: TeamMemberStatus;
 }

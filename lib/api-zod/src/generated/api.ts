@@ -81,9 +81,31 @@ export const ListTeamResponseItem = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
+  "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
   "status": zod.enum(['active', 'invited'])
 })
 export const ListTeamResponse = zod.array(ListTeamResponseItem)
+
+
+/**
+ * @summary Update an employee job title
+ */
+export const UpdateTeamMemberTitleParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const UpdateTeamMemberTitleBody = zod.object({
+  "jobTitle": zod.enum(['Barback', 'Bartender'])
+})
+
+export const UpdateTeamMemberTitleResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['manager', 'employee']),
+  "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
+  "status": zod.enum(['active', 'invited'])
+})
 
 
 /**
@@ -95,7 +117,8 @@ export const createTeamInviteBodyNameMax = 120;
 
 export const CreateTeamInviteBody = zod.object({
   "name": zod.string().min(1).max(createTeamInviteBodyNameMax),
-  "email": zod.string().email()
+  "email": zod.string().email(),
+  "jobTitle": zod.enum(['Barback', 'Bartender'])
 })
 
 export const CreateTeamInviteResponse = zod.object({
@@ -103,6 +126,7 @@ export const CreateTeamInviteResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "inviteCode": zod.string(),
+  "jobTitle": zod.enum(['Barback', 'Bartender']),
   "status": zod.enum(['active', 'invited'])
 })
 
@@ -162,6 +186,7 @@ export const GetScheduleResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
+  "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
   "status": zod.enum(['active', 'invited'])
 })),
   "shifts": zod.array(zod.object({
@@ -193,6 +218,7 @@ export const PublishScheduleResponse = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
+  "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
   "status": zod.enum(['active', 'invited'])
 })),
   "shifts": zod.array(zod.object({
@@ -361,6 +387,16 @@ export const ListRequestsResponseItem = zod.object({
   "shiftPosition": zod.string().nullable(),
   "claimantId": zod.number().int().nullable(),
   "claimantName": zod.string().nullable(),
+  "tradeMode": zod.union([zod.literal('swap'),zod.literal('handoff'),zod.literal('open_pickup'),zod.literal(null)]).nullable(),
+  "counterShiftId": zod.number().int().nullable(),
+  "counterShiftDate": zod.string().date().nullable(),
+  "counterShiftStartTime": zod.string().nullable(),
+  "counterShiftEndTime": zod.string().nullable(),
+  "counterShiftPosition": zod.string().nullable(),
+  "counterMemberId": zod.number().int().nullable(),
+  "counterMemberName": zod.string().nullable(),
+  "recipientId": zod.number().int().nullable(),
+  "recipientName": zod.string().nullable(),
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
@@ -406,6 +442,16 @@ export const CreateTimeOffRequestResponse = zod.object({
   "shiftPosition": zod.string().nullable(),
   "claimantId": zod.number().int().nullable(),
   "claimantName": zod.string().nullable(),
+  "tradeMode": zod.union([zod.literal('swap'),zod.literal('handoff'),zod.literal('open_pickup'),zod.literal(null)]).nullable(),
+  "counterShiftId": zod.number().int().nullable(),
+  "counterShiftDate": zod.string().date().nullable(),
+  "counterShiftStartTime": zod.string().nullable(),
+  "counterShiftEndTime": zod.string().nullable(),
+  "counterShiftPosition": zod.string().nullable(),
+  "counterMemberId": zod.number().int().nullable(),
+  "counterMemberName": zod.string().nullable(),
+  "recipientId": zod.number().int().nullable(),
+  "recipientName": zod.string().nullable(),
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
@@ -422,10 +468,33 @@ export const CreateTimeOffRequestResponse = zod.object({
 
 
 /**
- * @summary Offer a shift for trade
+ * @summary List published shifts available for a swap
  */
+export const ListTradeEligibleShiftsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "memberId": zod.number().int(),
+  "memberName": zod.string(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string()
+})
+export const ListTradeEligibleShiftsResponse = zod.array(ListTradeEligibleShiftsResponseItem)
+
+
+/**
+ * @summary Create a shift swap, handoff, or open pickup request
+ */
+export const createTradeRequestBodyReasonMax = 500;
+
+
+
 export const CreateTradeRequestBody = zod.object({
-  "shiftId": zod.number().int()
+  "shiftId": zod.number().int(),
+  "mode": zod.enum(['swap', 'handoff', 'open_pickup']),
+  "counterShiftId": zod.number().int().optional(),
+  "recipientId": zod.number().int().optional(),
+  "reason": zod.string().max(createTradeRequestBodyReasonMax).optional()
 })
 
 export const CreateTradeRequestResponse = zod.object({
@@ -444,6 +513,16 @@ export const CreateTradeRequestResponse = zod.object({
   "shiftPosition": zod.string().nullable(),
   "claimantId": zod.number().int().nullable(),
   "claimantName": zod.string().nullable(),
+  "tradeMode": zod.union([zod.literal('swap'),zod.literal('handoff'),zod.literal('open_pickup'),zod.literal(null)]).nullable(),
+  "counterShiftId": zod.number().int().nullable(),
+  "counterShiftDate": zod.string().date().nullable(),
+  "counterShiftStartTime": zod.string().nullable(),
+  "counterShiftEndTime": zod.string().nullable(),
+  "counterShiftPosition": zod.string().nullable(),
+  "counterMemberId": zod.number().int().nullable(),
+  "counterMemberName": zod.string().nullable(),
+  "recipientId": zod.number().int().nullable(),
+  "recipientName": zod.string().nullable(),
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
@@ -482,6 +561,16 @@ export const ClaimTradeResponse = zod.object({
   "shiftPosition": zod.string().nullable(),
   "claimantId": zod.number().int().nullable(),
   "claimantName": zod.string().nullable(),
+  "tradeMode": zod.union([zod.literal('swap'),zod.literal('handoff'),zod.literal('open_pickup'),zod.literal(null)]).nullable(),
+  "counterShiftId": zod.number().int().nullable(),
+  "counterShiftDate": zod.string().date().nullable(),
+  "counterShiftStartTime": zod.string().nullable(),
+  "counterShiftEndTime": zod.string().nullable(),
+  "counterShiftPosition": zod.string().nullable(),
+  "counterMemberId": zod.number().int().nullable(),
+  "counterMemberName": zod.string().nullable(),
+  "recipientId": zod.number().int().nullable(),
+  "recipientName": zod.string().nullable(),
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
@@ -525,6 +614,16 @@ export const DecideRequestResponse = zod.object({
   "shiftPosition": zod.string().nullable(),
   "claimantId": zod.number().int().nullable(),
   "claimantName": zod.string().nullable(),
+  "tradeMode": zod.union([zod.literal('swap'),zod.literal('handoff'),zod.literal('open_pickup'),zod.literal(null)]).nullable(),
+  "counterShiftId": zod.number().int().nullable(),
+  "counterShiftDate": zod.string().date().nullable(),
+  "counterShiftStartTime": zod.string().nullable(),
+  "counterShiftEndTime": zod.string().nullable(),
+  "counterShiftPosition": zod.string().nullable(),
+  "counterMemberId": zod.number().int().nullable(),
+  "counterMemberName": zod.string().nullable(),
+  "recipientId": zod.number().int().nullable(),
+  "recipientName": zod.string().nullable(),
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),

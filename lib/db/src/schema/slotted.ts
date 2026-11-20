@@ -29,6 +29,7 @@ export const membersTable = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull(),
     role: text("role").notNull().default("employee"),
+    jobTitle: text("job_title"),
     status: text("status").notNull().default("active"),
     inviteCode: text("invite_code"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -117,6 +118,13 @@ export const requestsTable = pgTable(
     endDate: date("end_date", { mode: "string" }).notNull(),
     reason: text("reason"),
     shiftId: integer("shift_id").references(() => shiftsTable.id, {
+      onDelete: "set null",
+    }),
+    tradeMode: text("trade_mode").notNull().default("open_pickup"),
+    counterShiftId: integer("counter_shift_id").references(() => shiftsTable.id, {
+      onDelete: "set null",
+    }),
+    recipientId: integer("recipient_id").references(() => membersTable.id, {
       onDelete: "set null",
     }),
     claimantId: integer("claimant_id").references(() => membersTable.id, {

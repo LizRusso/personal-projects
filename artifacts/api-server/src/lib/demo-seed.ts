@@ -38,6 +38,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Mina Park",
           email: "mina+clerk_test@example.com",
           role: "manager",
+          jobTitle: "Management",
           status: "active",
         },
         {
@@ -45,6 +46,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Leah Morgan",
           email: "leah+clerk_test@example.com",
           role: "employee",
+          jobTitle: "Bartender",
           status: "active",
         },
         {
@@ -52,6 +54,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Mateo Rivera",
           email: "mateo+clerk_test@example.com",
           role: "employee",
+          jobTitle: "Barback",
           status: "active",
         },
         {
@@ -59,6 +62,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Priya Shah",
           email: "priya+clerk_test@example.com",
           role: "employee",
+          jobTitle: "Bartender",
           status: "active",
         },
         {
@@ -66,6 +70,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Jonah Reed",
           email: "jonah+clerk_test@example.com",
           role: "employee",
+          jobTitle: "Barback",
           status: "active",
         },
         {
@@ -73,6 +78,7 @@ export async function ensureDemoSeed(): Promise<void> {
           name: "Sam Chen",
           email: "sam+clerk_test@example.com",
           role: "employee",
+          jobTitle: "Bartender",
           status: "active",
         },
       ])

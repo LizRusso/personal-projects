@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RequestStatus } from './requestStatus';
+import type { ScheduleRequestTradeMode } from './scheduleRequestTradeMode';
 import type { ScheduleRequestType } from './scheduleRequestType';
 import type { Shift } from './shift';
 
@@ -33,6 +34,26 @@ export interface ScheduleRequest {
   claimantId: number | null;
   /** @nullable */
   claimantName: string | null;
+  /** @nullable */
+  tradeMode: ScheduleRequestTradeMode;
+  /** @nullable */
+  counterShiftId: number | null;
+  /** @nullable */
+  counterShiftDate: string | null;
+  /** @nullable */
+  counterShiftStartTime: string | null;
+  /** @nullable */
+  counterShiftEndTime: string | null;
+  /** @nullable */
+  counterShiftPosition: string | null;
+  /** @nullable */
+  counterMemberId: number | null;
+  /** @nullable */
+  counterMemberName: string | null;
+  /** @nullable */
+  recipientId: number | null;
+  /** @nullable */
+  recipientName: string | null;
   createdAt: string;
   overlapShifts: Shift[];
 }

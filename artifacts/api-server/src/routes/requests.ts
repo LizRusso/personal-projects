@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Router, type IRouter } from "express";
 import {
@@ -12,6 +12,7 @@ import {
   DecideRequestParams,
   DecideRequestResponse,
   ListRequestsResponse,
+  ListTradeEligibleShiftsResponse,
 } from "@workspace/api-zod";
 import { db, membersTable, requestsTable, shiftsTable } from "@workspace/db";
 import {
@@ -23,6 +24,9 @@ import {
 
 const router: IRouter = Router();
 const claimantMembers = alias(membersTable, "claimant_members");
+const counterShifts = alias(shiftsTable, "counter_shifts");
+const counterMembers = alias(membersTable, "counter_members");
+const recipientMembers = alias(membersTable, "recipient_members");
 
 function scheduleRequestResponse(
   request: typeof requestsTable.$inferSelect,
@@ -30,6 +34,9 @@ function scheduleRequestResponse(
   shift: typeof shiftsTable.$inferSelect | null,
   claimantName: string | null,
   overlapShifts: ReturnType<typeof shiftResponse>[] = [],
+  counterShift: typeof shiftsTable.$inferSelect | null = null,
+  counterMemberName: string | null = null,
+  recipientName: string | null = null,
 ) {
   return {
     id: request.id,
@@ -50,6 +57,16 @@ function scheduleRequestResponse(
     shiftPosition: shift?.position ?? null,
     claimantId: request.claimantId,
     claimantName,
+    tradeMode: request.type === "trade" ? request.tradeMode : null,
+    counterShiftId: request.counterShiftId,
+    counterShiftDate: counterShift?.date ?? null,
+    counterShiftStartTime: counterShift?.startTime ?? null,
+    counterShiftEndTime: counterShift?.endTime ?? null,
+    counterShiftPosition: counterShift?.position ?? null,
+    counterMemberId: counterShift?.memberId ?? null,
+    counterMemberName,
+    recipientId: request.recipientId,
+    recipientName,
     createdAt: request.createdAt.toISOString(),
     overlapShifts,
   };
@@ -64,14 +81,20 @@ async function getScheduleRequest(
       request: requestsTable,
       requesterName: membersTable.name,
       shift: shiftsTable,
+      counterShift: counterShifts,
       claimant: {
         id: claimantMembers.id,
         name: claimantMembers.name,
       },
+      counterMember: { name: counterMembers.name },
+      recipient: { name: recipientMembers.name },
     })
     .from(requestsTable)
     .innerJoin(membersTable, eq(requestsTable.requesterId, membersTable.id))
     .leftJoin(shiftsTable, eq(requestsTable.shiftId, shiftsTable.id))
+    .leftJoin(counterShifts, eq(requestsTable.counterShiftId, counterShifts.id))
+    .leftJoin(counterMembers, eq(counterShifts.memberId, counterMembers.id))
+    .leftJoin(recipientMembers, eq(requestsTable.recipientId, recipientMembers.id))
     .leftJoin(
       claimantMembers,
       eq(requestsTable.claimantId, claimantMembers.id),
@@ -99,6 +122,9 @@ async function getScheduleRequest(
     row.shift,
     row.claimant?.name ?? null,
     overlapShifts,
+    row.counterShift,
+    row.counterMember?.name ?? null,
+    row.recipient?.name ?? null,
   );
 }
 
@@ -121,6 +147,7 @@ async function overlappingShifts(
         lte(shiftsTable.date, endDate),
       ),
     );
+  // Names are joined separately because the swap and handoff members are distinct.
   return rows
     .filter(
       ({ shift }) =>
@@ -177,18 +204,24 @@ router.get("/requests", async (req, res): Promise<void> => {
       request: requestsTable,
       requesterName: membersTable.name,
       shift: shiftsTable,
+      counterShift: counterShifts,
       claimant: {
         id: claimantMembers.id,
         name: claimantMembers.name,
       },
+      counterMember: { name: counterMembers.name },
+      recipient: { name: recipientMembers.name },
     })
     .from(requestsTable)
     .innerJoin(membersTable, eq(requestsTable.requesterId, membersTable.id))
     .leftJoin(shiftsTable, eq(requestsTable.shiftId, shiftsTable.id))
+    .leftJoin(counterShifts, eq(requestsTable.counterShiftId, counterShifts.id))
+    .leftJoin(counterMembers, eq(counterShifts.memberId, counterMembers.id))
     .leftJoin(
       claimantMembers,
       eq(requestsTable.claimantId, claimantMembers.id),
     )
+    .leftJoin(recipientMembers, eq(requestsTable.recipientId, recipientMembers.id))
     .where(
       visibility
         ? and(
@@ -201,7 +234,7 @@ router.get("/requests", async (req, res): Promise<void> => {
 
   res.json(
     ListRequestsResponse.parse(
-      await Promise.all(rows.map(async ({ request, requesterName, shift, claimant }) => {
+      await Promise.all(rows.map(async ({ request, requesterName, shift, counterShift, claimant, counterMember, recipient }) => {
         const overlapShifts =
           request.type === "time_off"
             ? await overlappingShifts(
@@ -217,6 +250,9 @@ router.get("/requests", async (req, res): Promise<void> => {
           shift,
           claimant?.name ?? null,
           overlapShifts,
+          counterShift,
+          counterMember?.name ?? null,
+          recipient?.name ?? null,
         );
       })),
     ),
@@ -263,6 +299,41 @@ router.post("/requests/time-off", async (req, res): Promise<void> => {
   );
 });
 
+router.get("/requests/trades/shifts", async (req, res): Promise<void> => {
+  const userId = rejectUnauthenticated(req, res);
+  if (!userId) return;
+  const employee = await requireMember(userId, res, "employee");
+  if (!employee) return;
+  const rows = await db
+    .select({
+      shift: shiftsTable,
+      memberId: membersTable.id,
+      memberName: membersTable.name,
+    })
+    .from(shiftsTable)
+    .innerJoin(membersTable, eq(shiftsTable.memberId, membersTable.id))
+    .where(
+      and(
+        eq(shiftsTable.businessId, employee.businessId),
+        eq(shiftsTable.published, true),
+        eq(membersTable.role, "employee"),
+        eq(membersTable.status, "active"),
+        gte(shiftsTable.date, new Date().toISOString().slice(0, 10)),
+      ),
+    );
+  res.json(ListTradeEligibleShiftsResponse.parse(rows
+    .filter(({ shift }) => shift.memberId !== employee.id)
+    .map(({ shift, memberId, memberName }) => ({
+      id: shift.id,
+      memberId,
+      memberName,
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      position: shift.position,
+    }))));
+});
+
 router.post("/requests/trades", async (req, res): Promise<void> => {
   const userId = rejectUnauthenticated(req, res);
   if (!userId) return;
@@ -290,13 +361,54 @@ router.post("/requests/trades", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Choose one of your published shifts." });
     return;
   }
+  const { mode, counterShiftId, recipientId } = body.data;
+  if (
+    (mode === "swap" && (!counterShiftId || recipientId)) ||
+    (mode === "handoff" && (!recipientId || counterShiftId)) ||
+    (mode === "open_pickup" && (recipientId || counterShiftId))
+  ) {
+    res.status(400).json({ error: "Choose the required details for this shift request." });
+    return;
+  }
+  let counterShift: typeof shift | null = null;
+  if (mode === "swap" && counterShiftId) {
+    [counterShift] = await db
+      .select()
+      .from(shiftsTable)
+      .where(and(
+        eq(shiftsTable.id, counterShiftId),
+        eq(shiftsTable.businessId, employee.businessId),
+        eq(shiftsTable.published, true),
+      ))
+      .limit(1);
+    if (!counterShift || counterShift.memberId === employee.id) {
+      res.status(400).json({ error: "Choose another teammate’s published shift." });
+      return;
+    }
+  }
+  if (mode === "handoff" && recipientId) {
+    const [recipient] = await db.select().from(membersTable).where(and(
+      eq(membersTable.id, recipientId),
+      eq(membersTable.businessId, employee.businessId),
+      eq(membersTable.role, "employee"),
+      eq(membersTable.status, "active"),
+    )).limit(1);
+    if (!recipient || recipient.id === employee.id) {
+      res.status(400).json({ error: "Choose another active teammate." });
+      return;
+    }
+  }
+  const involvedShiftIds = [shift.id, ...(counterShift ? [counterShift.id] : [])];
   const [existing] = await db
     .select({ id: requestsTable.id })
     .from(requestsTable)
     .where(
       and(
-        eq(requestsTable.shiftId, shift.id),
         eq(requestsTable.status, "pending"),
+        or(
+          inArray(requestsTable.shiftId, involvedShiftIds),
+          inArray(requestsTable.counterShiftId, involvedShiftIds),
+        ),
       ),
     )
     .limit(1);
@@ -311,6 +423,10 @@ router.post("/requests/trades", async (req, res): Promise<void> => {
       businessId: employee.businessId,
       requesterId: employee.id,
       type: "trade",
+      tradeMode: mode,
+      counterShiftId: counterShift?.id ?? null,
+      recipientId: recipientId ?? null,
+      reason: body.data.reason?.trim() || null,
       status: "pending",
       startDate: shift.date,
       endDate: shift.date,
@@ -352,7 +468,11 @@ router.post("/requests/:id/claim", async (req, res): Promise<void> => {
       ),
     )
     .limit(1);
-  if (!request || request.requesterId === employee.id) {
+  if (
+    !request ||
+    request.requesterId === employee.id ||
+    request.tradeMode !== "open_pickup"
+  ) {
     res.status(404).json({ error: "This trade is no longer available." });
     return;
   }
@@ -442,12 +562,7 @@ router.patch("/requests/:id", async (req, res): Promise<void> => {
     );
   }
 
-  if (
-    body.data.status === "approved" &&
-    request.type === "trade" &&
-    request.claimantId &&
-    request.shiftId
-  ) {
+  if (body.data.status === "approved" && request.type === "trade" && request.shiftId) {
     const [shift] = await db
       .select()
       .from(shiftsTable)
@@ -458,10 +573,39 @@ router.patch("/requests/:id", async (req, res): Promise<void> => {
         ),
       )
       .limit(1);
-    if (shift) {
+    if (shift && request.tradeMode === "swap" && request.counterShiftId) {
+      const [counterShift] = await db.select().from(shiftsTable).where(and(
+        eq(shiftsTable.id, request.counterShiftId),
+        eq(shiftsTable.businessId, manager.businessId),
+      )).limit(1);
+      if (!counterShift || counterShift.memberId === shift.memberId) {
+        res.status(409).json({ error: "One of the shifts changed before approval." });
+        return;
+      }
+      const requesterConflicts = await overlappingShifts(manager.businessId, request.requesterId, counterShift.date, counterShift.date, counterShift.id);
+      const counterConflicts = await overlappingShifts(manager.businessId, counterShift.memberId, shift.date, shift.date, shift.id);
+      if (
+        requesterConflicts.some(candidate => candidate.id !== shift.id && overlapsShifts(candidate, counterShift)) ||
+        counterConflicts.some(candidate => overlapsShifts(candidate, shift))
+      ) {
+        res.status(409).json({ error: "The swap would create overlapping shifts." });
+        return;
+      }
+      await db.transaction(async tx => {
+        await tx.update(shiftsTable).set({ memberId: counterShift.memberId }).where(eq(shiftsTable.id, shift.id));
+        await tx.update(shiftsTable).set({ memberId: request.requesterId }).where(eq(shiftsTable.id, counterShift.id));
+      });
+    } else if (shift) {
+      const targetMemberId =
+        request.tradeMode === "open_pickup" ? request.claimantId :
+        request.tradeMode === "handoff" ? request.recipientId : null;
+      if (!targetMemberId) {
+        res.status(409).json({ error: "A teammate must be selected before this request can be approved." });
+        return;
+      }
       overlapShifts = await overlappingShifts(
         manager.businessId,
-        request.claimantId,
+        targetMemberId,
         shift.date,
         shift.date,
         shift.id,
@@ -475,7 +619,7 @@ router.patch("/requests/:id", async (req, res): Promise<void> => {
       }
       await db
         .update(shiftsTable)
-        .set({ memberId: request.claimantId })
+        .set({ memberId: targetMemberId })
         .where(eq(shiftsTable.id, shift.id));
     }
   }

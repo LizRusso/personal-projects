@@ -8,9 +8,10 @@ import {
   useCreateShift, useCreateTeamInvite, useCreateTimeOffRequest, useCreateTradeRequest,
   useDecideRequest, useDeleteShift, useGetAvailability, useGetCurrentUser,
   useGetDashboardSummary, useGetSchedule, useListMyShifts, useListRequests, useListTeam,
-  usePublishSchedule, useUpdateAvailability, useUpdateShift,
+  usePublishSchedule, useUpdateAvailability, useUpdateShift, useUpdateTeamMemberTitle,
   getGetCurrentUserQueryKey, getGetDashboardSummaryQueryKey, getGetScheduleQueryKey,
   getGetAvailabilityQueryKey, getListMyShiftsQueryKey, getListRequestsQueryKey, getListTeamQueryKey,
+  useListTradeEligibleShifts, getListTradeEligibleShiftsQueryKey,
   type Shift, type TeamMember, type ScheduleRequest, type Availability,
 } from '@workspace/api-client-react';
 import {
@@ -368,11 +369,8 @@ function Dashboard() {
 
 function EmployeeDashboard() {
   const { data: user } = useGetCurrentUser();
-  const [notice, setNotice] = useState('');
   const fromDate = dateKey(new Date());
   const shifts = useListMyShifts({ fromDate }, { query: { queryKey: getListMyShiftsQueryKey({ fromDate }) } });
-  const trade = useCreateTradeRequest();
-  const client = useQueryClient();
   const upcoming = shifts.data ?? [];
   if (shifts.isLoading) return <LoadingBlock />;
   if (shifts.isError) return <ErrorState onRetry={() => shifts.refetch()} />;
@@ -382,16 +380,15 @@ function EmployeeDashboard() {
     <div className="mt-8 grid gap-5 xl:grid-cols-[1.4fr_.7fr]">
       <section className="surface p-5 md:p-7">
         <div className="flex items-center justify-between border-b border-border pb-4"><div><p className="eyebrow">UP NEXT</p><h2 className="display-font mt-1 text-xl font-bold">{upcoming.length ? `${upcoming.length} upcoming shift${upcoming.length === 1 ? '' : 's'}` : 'No shifts yet. Enjoy the peace while it lasts.'}</h2></div><CalendarDays className="text-muted-foreground" size={20} /></div>
-        {upcoming.length ? <div className="divide-y divide-border">{upcoming.map(shift => <ShiftRow key={shift.id} shift={shift} right={<button onClick={() => trade.mutate({ data: { shiftId: shift.id } }, { onSuccess: () => { client.invalidateQueries({ queryKey: getListRequestsQueryKey() }); client.invalidateQueries({ queryKey: getListMyShiftsQueryKey() }); setNotice('Shift offered to your team.'); }, onError: () => setNotice('Couldn’t offer this shift. Please try again.') })} disabled={trade.isPending} className="btn-secondary px-3 py-2 text-xs" data-testid={`button-offer-shift-${shift.id}`}>Offer to trade <ArrowUpRight size={14} /></button>} />)}</div> : <div className="py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><CalendarDays size={23} /></div><p className="mt-4 font-semibold">Nothing on the calendar just yet.</p><p className="mt-1 text-sm text-muted-foreground">When your manager publishes the schedule, it’ll show up here.</p></div>}
+        {upcoming.length ? <div className="divide-y divide-border">{upcoming.map(shift => <ShiftRow key={shift.id} shift={shift} right={<Link href="/requests" className="btn-secondary px-3 py-2 text-xs">Change shift <ArrowUpRight size={14} /></Link>} />)}</div> : <div className="py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><CalendarDays size={23} /></div><p className="mt-4 font-semibold">Nothing on the calendar just yet.</p><p className="mt-1 text-sm text-muted-foreground">When your manager publishes the schedule, it’ll show up here.</p></div>}
       </section>
       <div className="space-y-4">
         <Link href="/availability" className="block rounded-2xl bg-[#293744] p-6 text-[#f7f5ef] transition hover:-translate-y-0.5" data-testid="link-set-availability">
           <p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#b3c28c]">MAKE YOURSELF KNOWN</p><h2 className="display-font mt-3 text-2xl font-bold">Set your availability.</h2><p className="mt-2 text-sm leading-6 text-white/65">Let your manager know when you’re free to work.</p><span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#d7e7a7]">Update availability <ArrowRight size={15} /></span>
         </Link>
-        <Link href="/requests" className="surface block p-5 hover:bg-muted/40" data-testid="link-employee-requests"><p className="eyebrow">NEED A CHANGE?</p><h3 className="mt-2 font-semibold">Request time off or offer a shift.</h3><span className="mt-3 inline-flex items-center gap-2 text-sm font-semibold">Open requests <ArrowRight size={15} /></span></Link>
+        <Link href="/requests" className="surface block p-5 hover:bg-muted/40" data-testid="link-employee-requests"><p className="eyebrow">NEED A CHANGE?</p><h3 className="mt-2 font-semibold">Request time off or change a shift.</h3><span className="mt-3 inline-flex items-center gap-2 text-sm font-semibold">Open requests <ArrowRight size={15} /></span></Link>
       </div>
     </div>
-    {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
   </div>;
 }
 
@@ -534,17 +531,20 @@ function SchedulePage() {
 function TeamPage() {
   const team = useListTeam();
   const invite = useCreateTeamInvite();
+  const updateJobTitle = useUpdateTeamMemberTitle();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [jobTitle, setJobTitle] = useState<'Barback' | 'Bartender'>('Bartender');
+  const [jobTitleError, setJobTitleError] = useState('');
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
   const client = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    invite.mutate({ data: { name: name.trim(), email: email.trim() } }, {
+    invite.mutate({ data: { name: name.trim(), email: email.trim(), jobTitle } }, {
       onSuccess: result => {
         const url = `${window.location.origin}${basePath}/invites/accept?code=${encodeURIComponent(result.inviteCode)}`;
-        setLink(url); setName(''); setEmail('');
+        setLink(url); setName(''); setEmail(''); setJobTitle('Bartender');
         client.invalidateQueries({ queryKey: getListTeamQueryKey() });
       },
     });
@@ -557,20 +557,22 @@ function TeamPage() {
   if (team.isError) return <ErrorState onRetry={() => team.refetch()} />;
   const members = team.data ?? [];
   return <div className="animate-rise">
-    <div><p className="eyebrow">MANAGER / TEAM</p><h1 className="display-font mt-2 text-4xl font-extrabold">Good people, one place.</h1><p className="mt-2 text-sm text-muted-foreground">Invite teammates and keep the roster up to date.</p></div>
+     <div><p className="eyebrow">MANAGER / TEAM</p><h1 className="display-font mt-2 text-4xl font-extrabold">Good people, one place.</h1><p className="mt-2 text-sm text-muted-foreground">Assign Barback or Bartender job titles; manager access stays separate.</p></div>
     <div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_.7fr]">
       <section className="surface overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">Your team</h2><p className="mt-1 text-xs text-muted-foreground">{members.filter(m => m.status === 'active').length} active · {members.filter(m => m.status === 'invited').length} invited</p></div><Users size={19} className="text-muted-foreground" /></div>
         {members.length ? <div className="divide-y divide-border">{members.map(person => <div key={person.id} className="flex items-center justify-between gap-3 px-5 py-4" data-testid={`row-team-member-${person.id}`}>
           <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e7edda] text-xs font-bold text-[#526439]">{initials(person.name || person.email)}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{person.name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{person.email}</p></div></div>
-          <div className="flex shrink-0 items-center gap-3"><span className="hidden text-xs capitalize text-muted-foreground sm:inline">{person.role}</span><StatusPill status={person.status} /></div>
+          <div className="flex shrink-0 items-center gap-3">{person.role === 'manager' ? <span className="text-xs text-muted-foreground">Management</span> : <select aria-label={`Job title for ${person.name}`} className="max-w-28 rounded-lg border border-border bg-card px-2 py-1.5 text-xs" value={person.jobTitle === 'Barback' || person.jobTitle === 'Bartender' ? person.jobTitle : ''} disabled={person.status !== 'active' || updateJobTitle.isPending} onChange={e => { setJobTitleError(''); updateJobTitle.mutate({ id: person.id, data: { jobTitle: e.target.value as 'Barback' | 'Bartender' } }, { onSuccess: () => client.invalidateQueries({ queryKey: getListTeamQueryKey() }), onError: () => setJobTitleError('Couldn’t update that job title.') }); }} data-testid={`select-job-title-${person.id}`}><option value="" disabled>Set title</option><option value="Barback">Barback</option><option value="Bartender">Bartender</option></select>}<StatusPill status={person.status} /></div>
         </div>)}</div> : <div className="px-6 py-14 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h3 className="mt-4 font-semibold">The roster is yours to start.</h3><p className="mt-1 text-sm text-muted-foreground">Invite the first teammate when you’re ready.</p></div>}
+        {jobTitleError && <p className="px-5 pb-4 text-sm text-destructive" role="alert">{jobTitleError}</p>}
       </section>
       <section className="surface h-fit p-5 md:p-6">
-        <p className="eyebrow">BRING SOMEONE IN</p><h2 className="display-font mt-2 text-2xl font-bold">Invite a teammate.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">We’ll make a link you can send however you like.</p>
+         <p className="eyebrow">BRING SOMEONE IN</p><h2 className="display-font mt-2 text-2xl font-bold">Invite a teammate.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Choose a job title. Manager access stays separate.</p>
         <form onSubmit={submit} className="mt-5 space-y-3">
           <label className="block text-sm font-semibold">Name<input className="field mt-1.5" value={name} onChange={e => setName(e.target.value)} placeholder="Their name" maxLength={120} required data-testid="input-invite-name" /></label>
           <label className="block text-sm font-semibold">Email<input type="email" className="field mt-1.5" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" required data-testid="input-invite-email" /></label>
+          <label className="block text-sm font-semibold">Job title<select className="field mt-1.5" value={jobTitle} onChange={e => setJobTitle(e.target.value as typeof jobTitle)} data-testid="select-invite-job-title"><option value="Barback">Barback</option><option value="Bartender">Bartender</option></select></label>
           <button className="btn-primary w-full" disabled={invite.isPending} data-testid="button-send-invite">{invite.isPending ? 'Preparing invite…' : 'Create invite link'} <ArrowRight size={16} /></button>
         </form>
         {invite.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn’t create the invite. Please try again.</p>}
@@ -586,12 +588,19 @@ function RequestsPage() {
   const requestsQuery = useListRequests();
   const fromDate = dateKey(new Date());
   const shiftsQuery = useListMyShifts({ fromDate }, { query: { queryKey: getListMyShiftsQueryKey({ fromDate }), enabled: user?.role === 'employee' } });
+  const swapShiftsQuery = useListTradeEligibleShifts({ query: { queryKey: getListTradeEligibleShiftsQueryKey(), enabled: user?.role === 'employee' } });
+  const teammatesQuery = useListTeam({ query: { queryKey: getListTeamQueryKey(), enabled: user?.role === 'employee' } });
   const timeOff = useCreateTimeOffRequest();
   const trade = useCreateTradeRequest();
   const claimTrade = useClaimTrade();
   const decide = useDecideRequest();
   const client = useQueryClient();
   const [timeOffOpen, setTimeOffOpen] = useState(false);
+  const [tradeShift, setTradeShift] = useState<Shift | null>(null);
+  const [tradeMode, setTradeMode] = useState<'swap' | 'handoff' | 'open_pickup'>('open_pickup');
+  const [counterShiftId, setCounterShiftId] = useState('');
+  const [recipientId, setRecipientId] = useState('');
+  const [tradeReason, setTradeReason] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
@@ -609,6 +618,16 @@ function RequestsPage() {
     e.preventDefault();
     timeOff.mutate({ data: { startDate, endDate, reason: reason.trim() } }, { onSuccess: () => { invalidate(); setTimeOffOpen(false); setStartDate(''); setEndDate(''); setReason(''); }, onError: () => setNotice('Couldn’t send the request.') });
   };
+  const submitTrade = () => {
+    if (!tradeShift) return;
+    trade.mutate({ data: {
+      shiftId: tradeShift.id,
+      mode: tradeMode,
+      ...(tradeMode === 'swap' ? { counterShiftId: Number(counterShiftId) } : {}),
+      ...(tradeMode === 'handoff' ? { recipientId: Number(recipientId) } : {}),
+      ...(tradeReason.trim() ? { reason: tradeReason.trim() } : {}),
+    } }, { onSuccess: () => { invalidate(); setTradeShift(null); setTradeReason(''); setNotice('Your request is waiting for manager approval.'); }, onError: () => setNotice('Couldn’t send that shift request.') });
+  };
   if (requestsQuery.isLoading || (!manager && shiftsQuery.isLoading)) return <LoadingBlock label="Loading requests" />;
   if (requestsQuery.isError || (!manager && shiftsQuery.isError)) return <ErrorState onRetry={() => { requestsQuery.refetch(); shiftsQuery.refetch(); }} />;
   const pending = mine.filter(item => item.status === 'pending');
@@ -616,15 +635,27 @@ function RequestsPage() {
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="eyebrow">{manager ? 'MANAGER / INBOX' : 'MY WORK / REQUESTS'}</p><h1 className="display-font mt-2 text-4xl font-extrabold">{manager ? 'A small thing to review.' : 'Requests, in good order.'}</h1><p className="mt-2 text-sm text-muted-foreground">{manager ? 'Keep the week moving with a quick reply.' : 'Ask for a day off or offer a shift to a teammate.'}</p></div>{!manager && <button className="btn-primary self-start" onClick={() => setTimeOffOpen(true)} data-testid="button-request-time-off"><Plus size={16} /> Request time off</button>}</div>
     <div className="mt-7 flex items-center gap-4 rounded-2xl bg-[#293744] p-5 text-[#f7f5ef]"><div className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-[#d7e7a7]"><FileClock size={20} /></div><div><p className="font-semibold">{pending.length ? `${pending.length} waiting for a decision` : 'You’re all caught up.'}</p><p className="mt-1 text-sm text-white/60">{manager ? 'Pending requests from your team.' : 'New requests and updates will appear here.'}</p></div></div>
     {!manager && <section className="mt-7">
-      <div className="mb-3 flex items-end justify-between"><div><p className="eyebrow">OFFER A SHIFT</p><h2 className="display-font mt-1 text-xl font-bold">Can’t make a shift?</h2></div><span className="text-xs text-muted-foreground">Your upcoming published shifts</span></div>
-      {shiftsQuery.data?.length ? <div className="surface divide-y divide-border px-5">{shiftsQuery.data.map(shift => <ShiftRow key={shift.id} shift={shift} right={<button onClick={() => trade.mutate({ data: { shiftId: shift.id } }, { onSuccess: () => { invalidate(); setNotice('Shift offered to your team.'); }, onError: () => setNotice('Couldn’t offer that shift.') })} disabled={trade.isPending} className="btn-secondary px-3 py-2 text-xs" data-testid={`button-offer-shift-${shift.id}`}>Offer to trade <ArrowUpRight size={14} /></button>} />)}</div> : <div className="surface p-5 text-sm text-muted-foreground">No upcoming shifts to offer right now.</div>}
+       <div className="mb-3 flex items-end justify-between"><div><p className="eyebrow">SHIFT CHANGES</p><h2 className="display-font mt-1 text-xl font-bold">Need to change a shift?</h2></div><span className="text-xs text-muted-foreground">Your upcoming published shifts</span></div>
+       {shiftsQuery.data?.length ? <div className="surface divide-y divide-border px-5">{shiftsQuery.data.map(shift => <ShiftRow key={shift.id} shift={shift} right={<button onClick={() => { setTradeShift(shift); setTradeMode('open_pickup'); setCounterShiftId(''); setRecipientId(''); setTradeReason(''); }} disabled={trade.isPending} className="btn-secondary px-3 py-2 text-xs" data-testid={`button-offer-shift-${shift.id}`}>Change shift <ArrowUpRight size={14} /></button>} />)}</div> : <div className="surface p-5 text-sm text-muted-foreground">No upcoming shifts to offer right now.</div>}
     </section>}
     <section className="mt-7">
       <div className="mb-3 flex items-end justify-between"><div><p className="eyebrow">{manager ? 'TEAM INBOX' : 'REQUEST HISTORY'}</p><h2 className="display-font mt-1 text-xl font-bold">{manager ? 'Requests to review' : 'Your requests'}</h2></div><span className="text-xs text-muted-foreground">{mine.length} total</span></div>
       {!mine.length ? <div className="surface flex flex-col items-center px-6 py-12 text-center"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><CheckCircle2 size={22} /></div><p className="mt-4 font-semibold">{manager ? 'Nothing waiting in the inbox.' : 'Nothing to catch up on.'}</p><p className="mt-1 text-sm text-muted-foreground">{manager ? 'The team is all clear for now.' : 'Your time-off and shift requests will live here.'}</p></div> : <div className="space-y-3">
-        {mine.map(item => <RequestCard key={item.id} request={item} manager={!!manager} onDecide={(status) => decide.mutate({ id: item.id, data: { status } }, { onSuccess: (result) => { invalidate(); setNotice(status === 'approved' && result.overlapShifts.length ? `Approved. ${result.overlapShifts.length} scheduled shift${result.overlapShifts.length === 1 ? '' : 's'} still overlap; none were removed.` : status === 'approved' ? 'Request approved.' : 'Request declined.'); }, onError: () => setNotice('Couldn’t update that request.') })} onClaim={() => claimTrade.mutate({ id: item.id }, { onSuccess: () => { invalidate(); setNotice('You’re in line for this shift.'); }, onError: () => setNotice('Couldn’t claim that shift.') })} busy={decide.isPending || claimTrade.isPending} />)}
+         {mine.map(item => <RequestCard key={item.id} request={item} manager={!!manager} canClaim={item.requesterName !== user?.name} onDecide={(status) => decide.mutate({ id: item.id, data: { status } }, { onSuccess: (result) => { invalidate(); setNotice(status === 'approved' && result.overlapShifts.length ? `Approved. ${result.overlapShifts.length} scheduled shift${result.overlapShifts.length === 1 ? '' : 's'} still overlap; none were removed.` : status === 'approved' ? 'Request approved.' : 'Request declined.'); }, onError: () => setNotice('Couldn’t update that request.') })} onClaim={() => claimTrade.mutate({ id: item.id }, { onSuccess: () => { invalidate(); setNotice('You’re in line for this shift.'); }, onError: () => setNotice('Couldn’t claim that shift.') })} busy={decide.isPending || claimTrade.isPending} />)}
       </div>}
     </section>
+    {tradeShift && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#17212b]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) setTradeShift(null); }}>
+      <div className="w-full max-w-md rounded-t-3xl border border-border bg-card p-6 shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="shift-change-title">
+        <div className="flex justify-between"><div><p className="eyebrow">SHIFT CHANGE</p><h2 id="shift-change-title" className="display-font mt-1 text-2xl font-bold">Find coverage</h2><p className="mt-2 text-sm text-muted-foreground">{tradeShift.position} · {dateLabel(tradeShift.date, { weekday: 'long', month: 'short', day: 'numeric' })} · {shiftTimeLabel(tradeShift.startTime, tradeShift.endTime)}</p></div><button type="button" onClick={() => setTradeShift(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl hover:bg-muted"><X size={17} /></button></div>
+        <label className="mt-5 block text-sm font-semibold">Request type<select className="field mt-2" value={tradeMode} onChange={e => setTradeMode(e.target.value as typeof tradeMode)}><option value="open_pickup">Available for pickup — anyone can claim</option><option value="handoff">Hand off to a teammate</option><option value="swap">Swap shifts with a teammate</option></select></label>
+        {tradeMode === 'swap' && <label className="mt-4 block text-sm font-semibold">Teammate shift<select className="field mt-2" value={counterShiftId} onChange={e => setCounterShiftId(e.target.value)}><option value="">Choose a shift to swap</option>{(swapShiftsQuery.data ?? []).map(item => <option key={item.id} value={item.id}>{item.memberName} · {dateLabel(item.date, { month: 'short', day: 'numeric' })} · {item.position} · {shiftTimeLabel(item.startTime, item.endTime)}</option>)}</select></label>}
+        {tradeMode === 'handoff' && <label className="mt-4 block text-sm font-semibold">Hand off to<select className="field mt-2" value={recipientId} onChange={e => setRecipientId(e.target.value)}><option value="">Choose a teammate</option>{(teammatesQuery.data ?? []).filter(item => item.email !== user?.email && item.role === 'employee' && item.status === 'active').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <label className="mt-4 block text-sm font-semibold">Note for your manager <span className="font-normal text-muted-foreground">(optional)</span><textarea className="field mt-2 min-h-20 resize-y" value={tradeReason} onChange={e => setTradeReason(e.target.value)} maxLength={500} placeholder="Add a reason or helpful context" data-testid="input-shift-request-reason" /></label>
+        <p className="mt-4 rounded-xl bg-[#f7f5ee] p-3 text-xs leading-5 text-muted-foreground">Nothing changes until your manager approves. You remain assigned while coverage is pending. If you’re sick or have an emergency, contact your manager—don’t come in sick.</p>
+        {trade.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn’t send that shift request.</p>}
+        <div className="mt-5 flex justify-end gap-2"><button className="btn-secondary" onClick={() => setTradeShift(null)}>Cancel</button><button className="btn-primary" disabled={trade.isPending || (tradeMode === 'swap' && !counterShiftId) || (tradeMode === 'handoff' && !recipientId)} onClick={submitTrade}>{trade.isPending ? 'Sending…' : 'Send request'}</button></div>
+      </div>
+    </div>}
     {timeOffOpen && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#17212b]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) setTimeOffOpen(false); }}>
       <form onSubmit={submitTimeOff} className="w-full max-w-md rounded-t-3xl border border-border bg-card p-6 shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="time-off-title">
         <div className="flex justify-between"><div><p className="eyebrow">A LITTLE TIME AWAY</p><h2 id="time-off-title" className="display-font mt-1 text-2xl font-bold">Request time off</h2></div><button type="button" onClick={() => setTimeOffOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl hover:bg-muted" data-testid="button-close-time-off"><X size={17} /></button></div>
@@ -638,15 +669,18 @@ function RequestsPage() {
   </div>;
 }
 
-function RequestCard({ request, manager, onDecide, onClaim, busy }: { request: ScheduleRequest; manager: boolean; onDecide: (status: 'approved' | 'denied') => void; onClaim: () => void; busy: boolean }) {
+function RequestCard({ request, manager, canClaim, onDecide, onClaim, busy }: { request: ScheduleRequest; manager: boolean; canClaim: boolean; onDecide: (status: 'approved' | 'denied') => void; onClaim: () => void; busy: boolean }) {
   const trade = request.type === 'trade';
+  const tradeMode = request.tradeMode ?? 'open_pickup';
   const start = request.shiftDate || request.startDate;
   return <article className="surface p-4 md:p-5" data-testid={`card-request-${request.id}`}>
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
       <div className="flex gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${trade ? 'bg-[#f4eadf] text-[#8b6441]' : 'bg-[#e7edef] text-[#4e6b73]'}`}>{trade ? <ArrowDownLeft size={18} /> : <CalendarDays size={18} />}</span>
-        <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{trade ? 'Shift trade' : 'Time off'}</h3><StatusPill status={request.status} /></div>
-          <p className="mt-1 text-sm text-muted-foreground">{manager ? `${request.requesterName} · ` : ''}{dateLabel(start, { month: 'long', day: 'numeric' })}{!trade && request.endDate !== request.startDate ? ` – ${dateLabel(request.endDate, { month: 'short', day: 'numeric' })}` : ''}</p>
-           {trade && <p className="mt-1 text-xs text-muted-foreground">{request.shiftPosition || 'Shift'}{request.shiftStartTime ? ` · ${shiftTimeLabel(request.shiftStartTime, request.shiftEndTime || request.shiftStartTime)}` : ''}{request.claimantName ? ` · claimed by ${request.claimantName}` : ''}</p>}
+        <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{trade ? tradeMode === 'swap' ? 'Shift swap' : tradeMode === 'handoff' ? 'Direct handoff' : 'Available for pickup' : 'Time off'}</h3><StatusPill status={request.status} /></div>
+          <p className="mt-1 text-sm text-muted-foreground">{manager || trade ? `${request.requesterName} · ` : ''}{dateLabel(start, { month: 'long', day: 'numeric' })}{!trade && request.endDate !== request.startDate ? ` – ${dateLabel(request.endDate, { month: 'short', day: 'numeric' })}` : ''}</p>
+           {trade && tradeMode === 'swap' && <div className="mt-2 space-y-1 rounded-xl bg-[#f7f5ee] p-3 text-xs text-muted-foreground"><p><strong className="text-foreground">{request.requesterName}</strong> · {request.shiftPosition} · {request.shiftDate && dateLabel(request.shiftDate, { month: 'short', day: 'numeric' })} · {request.shiftStartTime && shiftTimeLabel(request.shiftStartTime, request.shiftEndTime || request.shiftStartTime)}</p><p><strong className="text-foreground">{request.counterMemberName}</strong> · {request.counterShiftPosition} · {request.counterShiftDate && dateLabel(request.counterShiftDate, { month: 'short', day: 'numeric' })} · {request.counterShiftStartTime && shiftTimeLabel(request.counterShiftStartTime, request.counterShiftEndTime || request.counterShiftStartTime)}</p></div>}
+           {trade && tradeMode === 'handoff' && <p className="mt-1 text-xs text-muted-foreground">{request.requesterName} → {request.recipientName || 'teammate'} · {request.shiftPosition || 'Shift'}{request.shiftStartTime ? ` · ${shiftTimeLabel(request.shiftStartTime, request.shiftEndTime || request.shiftStartTime)}` : ''}</p>}
+           {trade && tradeMode === 'open_pickup' && <p className="mt-1 text-xs text-muted-foreground">{request.shiftPosition || 'Shift'}{request.shiftStartTime ? ` · ${shiftTimeLabel(request.shiftStartTime, request.shiftEndTime || request.shiftStartTime)}` : ''}{request.claimantName ? ` · pickup claimed by ${request.claimantName}` : ' · waiting for a teammate to claim'}</p>}
            {request.reason && <p className="mt-2 max-w-2xl text-sm leading-6">{request.reason}</p>}
             {manager && !trade && request.status === 'pending' && request.overlapShifts.length > 0 && <div className="mt-3 rounded-xl border border-[#e5c98d] bg-[#faf3df] p-3 text-xs leading-5 text-[#69531f]" role="alert" data-testid={`warning-request-overlap-${request.id}`}><p className="font-bold">{request.overlapShifts.length} scheduled shift{request.overlapShifts.length === 1 ? '' : 's'} overlap this time off request.</p><p className="mt-0.5">Approving will not remove these shifts; please review coverage.</p>{request.overlapShifts.map(shift => <p key={shift.id} className="mt-1">{dateLabel(shift.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {shiftTimeLabel(shift.startTime, shift.endTime)} · {shift.position}</p>)}</div>}
           <p className="mt-2 text-[11px] text-muted-foreground">Sent {dateLabel(request.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
@@ -654,8 +688,8 @@ function RequestCard({ request, manager, onDecide, onClaim, busy }: { request: S
       </div>
       {manager && request.status === 'pending' ? <div className="flex shrink-0 gap-2 sm:pt-1">
         <button onClick={() => onDecide('denied')} disabled={busy} className="btn-secondary px-3 py-2 text-xs text-destructive" data-testid={`button-deny-request-${request.id}`}><XCircle size={14} /> Decline</button>
-        <button onClick={() => onDecide('approved')} disabled={busy} className="btn-primary px-3 py-2 text-xs" data-testid={`button-approve-request-${request.id}`}><Check size={14} /> Approve</button>
-      </div> : !manager && trade && request.status === 'pending' && !request.claimantId ? <button onClick={onClaim} disabled={busy} className="btn-secondary self-start px-3 py-2 text-xs sm:mt-1" data-testid={`button-claim-request-${request.id}`}>Slot me in, Coach <ArrowRight size={14} /></button> : null}
+        <button onClick={() => onDecide('approved')} disabled={busy || (trade && tradeMode === 'open_pickup' && !request.claimantId)} title={trade && tradeMode === 'open_pickup' && !request.claimantId ? 'A teammate must claim this shift first.' : undefined} className="btn-primary px-3 py-2 text-xs" data-testid={`button-approve-request-${request.id}`}><Check size={14} /> Approve</button>
+      </div> : !manager && canClaim && trade && tradeMode === 'open_pickup' && request.status === 'pending' && !request.claimantId ? <button onClick={onClaim} disabled={busy} className="btn-secondary self-start px-3 py-2 text-xs sm:mt-1" data-testid={`button-claim-request-${request.id}`}>Slot me in, Coach <ArrowRight size={14} /></button> : null}
     </div>
   </article>;
 }

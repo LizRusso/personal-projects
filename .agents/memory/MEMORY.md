@@ -1,1 +1,3 @@
 - [Clerk version compatibility](clerk-version-compatibility.md) — React 5.54.0 and Shared 3.48.1 failed in Vite; align the Clerk runtime and shared package.
+- [Shift coverage and illness](shift-coverage-and-illness.md) — Coverage requests never imply an employee should work while ill; urgent illness or emergencies go to the manager.
+- [Job titles and access](job-titles-and-access.md) — Barback and Bartender are job titles; Management describes the manager access role, not a permission granted by job title.

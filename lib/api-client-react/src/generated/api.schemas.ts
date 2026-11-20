@@ -48,6 +48,18 @@ export interface BusinessInput {
   name: string;
 }
 
+/**
+ * @nullable
+ */
+export type TeamMemberJobTitle = typeof TeamMemberJobTitle[keyof typeof TeamMemberJobTitle] | null;
+
+
+export const TeamMemberJobTitle = {
+  Barback: 'Barback',
+  Bartender: 'Bartender',
+  Management: 'Management',
+} as const;
+
 export type TeamMemberStatus = typeof TeamMemberStatus[keyof typeof TeamMemberStatus];
 
 
@@ -61,8 +73,18 @@ export interface TeamMember {
   name: string;
   email: string;
   role: Role;
+  /** @nullable */
+  jobTitle: TeamMemberJobTitle;
   status: TeamMemberStatus;
 }
+
+export type InviteInputJobTitle = typeof InviteInputJobTitle[keyof typeof InviteInputJobTitle];
+
+
+export const InviteInputJobTitle = {
+  Barback: 'Barback',
+  Bartender: 'Bartender',
+} as const;
 
 export interface InviteInput {
   /**
@@ -71,7 +93,28 @@ export interface InviteInput {
      */
   name: string;
   email: string;
+  jobTitle: InviteInputJobTitle;
 }
+
+export type TeamMemberUpdateJobTitle = typeof TeamMemberUpdateJobTitle[keyof typeof TeamMemberUpdateJobTitle];
+
+
+export const TeamMemberUpdateJobTitle = {
+  Barback: 'Barback',
+  Bartender: 'Bartender',
+} as const;
+
+export interface TeamMemberUpdate {
+  jobTitle: TeamMemberUpdateJobTitle;
+}
+
+export type InviteResultJobTitle = typeof InviteResultJobTitle[keyof typeof InviteResultJobTitle];
+
+
+export const InviteResultJobTitle = {
+  Barback: 'Barback',
+  Bartender: 'Bartender',
+} as const;
 
 export type InviteResultStatus = typeof InviteResultStatus[keyof typeof InviteResultStatus];
 
@@ -86,6 +129,7 @@ export interface InviteResult {
   name: string;
   email: string;
   inviteCode: string;
+  jobTitle: InviteResultJobTitle;
   status: InviteResultStatus;
 }
 
@@ -192,6 +236,18 @@ export const ScheduleRequestType = {
   trade: 'trade',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleRequestTradeMode = typeof ScheduleRequestTradeMode[keyof typeof ScheduleRequestTradeMode] | null;
+
+
+export const ScheduleRequestTradeMode = {
+  swap: 'swap',
+  handoff: 'handoff',
+  open_pickup: 'open_pickup',
+} as const;
+
 export interface ScheduleRequest {
   id: number;
   type: ScheduleRequestType;
@@ -216,8 +272,38 @@ export interface ScheduleRequest {
   claimantId: number | null;
   /** @nullable */
   claimantName: string | null;
+  /** @nullable */
+  tradeMode: ScheduleRequestTradeMode;
+  /** @nullable */
+  counterShiftId: number | null;
+  /** @nullable */
+  counterShiftDate: string | null;
+  /** @nullable */
+  counterShiftStartTime: string | null;
+  /** @nullable */
+  counterShiftEndTime: string | null;
+  /** @nullable */
+  counterShiftPosition: string | null;
+  /** @nullable */
+  counterMemberId: number | null;
+  /** @nullable */
+  counterMemberName: string | null;
+  /** @nullable */
+  recipientId: number | null;
+  /** @nullable */
+  recipientName: string | null;
   createdAt: string;
   overlapShifts: Shift[];
+}
+
+export interface TradeEligibleShift {
+  id: number;
+  memberId: number;
+  memberName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  position: string;
 }
 
 export interface TimeOffInput {
@@ -230,8 +316,22 @@ export interface TimeOffInput {
   reason: string;
 }
 
+export type TradeInputMode = typeof TradeInputMode[keyof typeof TradeInputMode];
+
+
+export const TradeInputMode = {
+  swap: 'swap',
+  handoff: 'handoff',
+  open_pickup: 'open_pickup',
+} as const;
+
 export interface TradeInput {
   shiftId: number;
+  mode: TradeInputMode;
+  counterShiftId?: number;
+  recipientId?: number;
+  /** @maxLength 500 */
+  reason?: string;
 }
 
 export type RequestDecisionStatus = typeof RequestDecisionStatus[keyof typeof RequestDecisionStatus];
