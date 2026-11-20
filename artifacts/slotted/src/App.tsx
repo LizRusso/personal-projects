@@ -176,7 +176,7 @@ function ErrorState({ onRetry, message = 'We couldn’t load this just now.' }: 
 function Brand({ dark = false }: { dark?: boolean }) {
   return <Link href="/" className="inline-flex items-center gap-2.5" data-testid="link-brand">
     <img src={`${basePath}/logo.svg`} alt="" className="h-8 w-8" />
-    <span className={`display-font text-[22px] font-extrabold tracking-[-.06em] ${dark ? 'text-white' : 'text-foreground'}`}>slotted<span className="text-[#a9c855]">.</span></span>
+    <span className={`display-font text-[22px] font-extrabold tracking-[-.06em] ${dark ? 'text-white' : 'text-foreground'}`}>Clopen<span className="text-[#a9c855]">.</span></span>
   </Link>;
 }
 
@@ -192,8 +192,8 @@ function PublicHome() {
     <section className="mx-auto grid max-w-[1260px] items-center gap-12 px-5 pb-20 pt-10 md:grid-cols-[1.05fr_.95fr] md:px-9 md:pb-28 md:pt-16">
       <div className="animate-rise">
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dce5c5] bg-[#eff3e5] px-3.5 py-2 text-xs font-semibold text-[#4c6030]"><span className="h-2 w-2 rounded-full bg-[#a9c855]" /> Schedules that work like your shop does</div>
-        <h1 className="display-font max-w-[670px] text-[clamp(3.5rem,8vw,6.6rem)] font-extrabold leading-[.98]">A little more<br /><span className="relative inline-block">in sync<span className="absolute -bottom-1 left-0 h-[9px] w-full -rotate-1 rounded-full bg-[#d4e59c] opacity-80" /></span>. A lot less<br />back and forth.</h1>
-        <p className="mt-7 max-w-[510px] text-lg leading-8 text-muted-foreground">A simpler way to plan the week, bring your team together, and make sure everyone knows when they’re on.</p>
+        <h1 className="display-font max-w-[670px] text-[clamp(3.5rem,8vw,6.6rem)] font-extrabold leading-[.98]">ReMise</h1>
+        <p className="mt-7 max-w-[510px] text-lg leading-8 text-muted-foreground">Your shifts, en place. Scheduling for those who…</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link href="/sign-up" className="btn-primary px-5 py-3" data-testid="link-start-scheduling">Start scheduling <ArrowRight size={16} /></Link>
           <span className="text-sm text-muted-foreground">For the places that know your name.</span>
@@ -225,7 +225,7 @@ function PublicHome() {
     <section className="bg-[#e9eddf] px-5 py-14 md:px-9 md:py-20">
       <div className="mx-auto grid max-w-[1180px] gap-8 md:grid-cols-[.8fr_1.2fr] md:items-end">
         <div><p className="eyebrow text-[#617246]">BUILT FOR THE EVERYDAY</p><h2 className="display-font mt-3 max-w-[440px] text-4xl font-extrabold leading-tight md:text-5xl">Good shifts make good days.</h2></div>
-        <p className="max-w-[560px] text-base leading-7 text-[#59624f]">The best schedule is the one nobody has to chase. Slotted keeps the plan clear for the people running the place and the people who make it work.</p>
+        <p className="max-w-[560px] text-base leading-7 text-[#59624f]">The best schedule is the one nobody has to chase. Clopen keeps the plan clear for the people running the place and the people who make it work.</p>
       </div>
       <div className="mx-auto mt-10 grid max-w-[1180px] gap-4 md:grid-cols-3">
         {[
@@ -266,7 +266,7 @@ function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const nav = user?.role === 'employee' ? employeeNav : managerNav;
   if (isLoading) return <div className="min-h-[100dvh] bg-background p-8"><LoadingBlock /></div>;
-  if (!user) return <div className="p-8"><ErrorState onRetry={() => window.location.reload()} message="We couldn’t find your Slotted account." /></div>;
+  if (!user) return <div className="p-8"><ErrorState onRetry={() => window.location.reload()} message="We couldn’t find your Clopen account." /></div>;
   return <div className="min-h-[100dvh] bg-background">
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col bg-sidebar text-sidebar-foreground md:flex">
       <div className="px-6 pb-8 pt-7"><Brand dark /></div>
@@ -397,9 +397,13 @@ function EmployeeDashboard() {
 
 function ShiftRow({ shift, right }: { shift: Shift; right?: ReactNode }) {
   return <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" data-testid={`row-shift-${shift.id}`}>
-    <div className="flex items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#edf1e2] text-[#617843]"><span className="text-xs font-bold">{dateLabel(shift.date, { weekday: 'short' }).slice(0, 2)}</span><span className="text-xs font-semibold">{new Date(`${shift.date}T12:00:00`).getDate()}</span></div><div><p className="font-semibold">{shift.position}</p><p className="mt-1 text-xs text-muted-foreground">{shift.startTime} – {shift.endTime}{shift.memberName ? ` · ${shift.memberName}` : ''}</p></div></div>
+    <div className="flex items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#edf1e2] text-[#617843]"><span className="text-xs font-bold">{dateLabel(shift.date, { weekday: 'short' }).slice(0, 2)}</span><span className="text-xs font-semibold">{new Date(`${shift.date}T12:00:00`).getDate()}</span></div><div><p className="font-semibold">{shift.position}</p><p className="mt-1 text-xs text-muted-foreground">{shiftTimeLabel(shift.startTime, shift.endTime)}{shift.memberName ? ` · ${shift.memberName}` : ''}</p></div></div>
     {right || <span className="text-xs font-semibold text-muted-foreground">{dateLabel(shift.date, { month: 'short', day: 'numeric' })}</span>}
   </div>;
+}
+
+function shiftTimeLabel(startTime: string, endTime: string) {
+  return `${startTime}–${endTime}${endTime <= startTime ? ' (+1 day)' : ''}`;
 }
 
 function WeekSelector({ weekStart, setWeekStart }: { weekStart: string; setWeekStart: (value: string) => void }) {
@@ -432,7 +436,7 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!memberId || !position.trim()) { setError('Choose a teammate and add a shift role.'); return; }
-    if (startTime >= endTime) { setError('End time should be later than start time.'); return; }
+    if (startTime === endTime) { setError('Start and end time can’t be the same. Overnight shifts are okay.'); return; }
     const body = { memberId: Number(memberId), date, startTime, endTime, position: position.trim(), note: note.trim() || undefined };
     const callbacks = { onSuccess: invalidate, onError: () => setError('Couldn’t save this shift. Please try again.') };
     if (shift) update.mutate({ id: shift.id, data: body }, callbacks);
@@ -446,7 +450,7 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
         <label className="text-sm font-semibold sm:col-span-2">Date<input type="date" className="field mt-2" value={date} onChange={e => setDate(e.target.value)} required data-testid="input-shift-date" /></label>
         <label className="text-sm font-semibold">Starts<input type="time" className="field mt-2" value={startTime} onChange={e => setStartTime(e.target.value)} required data-testid="input-shift-start" /></label>
         <label className="text-sm font-semibold">Ends<input type="time" className="field mt-2" value={endTime} onChange={e => setEndTime(e.target.value)} required data-testid="input-shift-end" /></label>
-        <label className="text-sm font-semibold sm:col-span-2">Position<input className="field mt-2" value={position} onChange={e => setPosition(e.target.value)} placeholder="e.g. Front counter" maxLength={80} required data-testid="input-shift-position" /></label>
+        <label className="text-sm font-semibold sm:col-span-2">Position<input className="field mt-2" value={position} onChange={e => setPosition(e.target.value)} placeholder="e.g. Bartender" maxLength={80} required data-testid="input-shift-position" /></label>
         <label className="text-sm font-semibold sm:col-span-2">Note <span className="font-normal text-muted-foreground">(optional)</span><input className="field mt-2" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything your teammate should know" maxLength={500} data-testid="input-shift-note" /></label>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
@@ -513,7 +517,7 @@ function SchedulePage() {
               const dayStr = dateKey(day);
               const onDay = shifts.filter(shift => shift.memberId === member.id && shift.date.slice(0, 10) === dayStr);
               return <div key={dayStr} className="group border-l border-border p-1.5">
-                <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className="w-full rounded-lg bg-[#edf1e2] px-2 py-2 text-left transition hover:bg-[#e4ebd3]" data-testid={`button-edit-shift-${shift.id}`}><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shift.startTime}–{shift.endTime}</span></button>)}</div>
+                <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className="w-full rounded-lg bg-[#edf1e2] px-2 py-2 text-left transition hover:bg-[#e4ebd3]" data-testid={`button-edit-shift-${shift.id}`}><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shiftTimeLabel(shift.startTime, shift.endTime)}</span></button>)}</div>
                 <button onClick={() => setEditor({ date: dayStr })} aria-label={`Add shift for ${member.name} on ${dateLabel(dayStr)}`} className="mt-1 flex min-h-7 w-full items-center justify-center rounded-lg text-muted-foreground/0 transition hover:bg-muted hover:text-muted-foreground group-hover:text-muted-foreground" data-testid={`button-add-shift-${member.id}-${dayStr}`}><Plus size={14} /></button>
               </div>;
             })}
@@ -642,9 +646,9 @@ function RequestCard({ request, manager, onDecide, onClaim, busy }: { request: S
       <div className="flex gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${trade ? 'bg-[#f4eadf] text-[#8b6441]' : 'bg-[#e7edef] text-[#4e6b73]'}`}>{trade ? <ArrowDownLeft size={18} /> : <CalendarDays size={18} />}</span>
         <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{trade ? 'Shift trade' : 'Time off'}</h3><StatusPill status={request.status} /></div>
           <p className="mt-1 text-sm text-muted-foreground">{manager ? `${request.requesterName} · ` : ''}{dateLabel(start, { month: 'long', day: 'numeric' })}{!trade && request.endDate !== request.startDate ? ` – ${dateLabel(request.endDate, { month: 'short', day: 'numeric' })}` : ''}</p>
-          {trade && <p className="mt-1 text-xs text-muted-foreground">{request.shiftPosition || 'Shift'}{request.shiftStartTime ? ` · ${request.shiftStartTime}–${request.shiftEndTime}` : ''}{request.claimantName ? ` · claimed by ${request.claimantName}` : ''}</p>}
+           {trade && <p className="mt-1 text-xs text-muted-foreground">{request.shiftPosition || 'Shift'}{request.shiftStartTime ? ` · ${shiftTimeLabel(request.shiftStartTime, request.shiftEndTime || request.shiftStartTime)}` : ''}{request.claimantName ? ` · claimed by ${request.claimantName}` : ''}</p>}
            {request.reason && <p className="mt-2 max-w-2xl text-sm leading-6">{request.reason}</p>}
-           {manager && !trade && request.status === 'pending' && request.overlapShifts.length > 0 && <div className="mt-3 rounded-xl border border-[#e5c98d] bg-[#faf3df] p-3 text-xs leading-5 text-[#69531f]" role="alert" data-testid={`warning-request-overlap-${request.id}`}><p className="font-bold">{request.overlapShifts.length} scheduled shift{request.overlapShifts.length === 1 ? '' : 's'} overlap this time off request.</p><p className="mt-0.5">Approving will not remove these shifts; please review coverage.</p>{request.overlapShifts.map(shift => <p key={shift.id} className="mt-1">{dateLabel(shift.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {shift.startTime}–{shift.endTime} · {shift.position}</p>)}</div>}
+            {manager && !trade && request.status === 'pending' && request.overlapShifts.length > 0 && <div className="mt-3 rounded-xl border border-[#e5c98d] bg-[#faf3df] p-3 text-xs leading-5 text-[#69531f]" role="alert" data-testid={`warning-request-overlap-${request.id}`}><p className="font-bold">{request.overlapShifts.length} scheduled shift{request.overlapShifts.length === 1 ? '' : 's'} overlap this time off request.</p><p className="mt-0.5">Approving will not remove these shifts; please review coverage.</p>{request.overlapShifts.map(shift => <p key={shift.id} className="mt-1">{dateLabel(shift.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {shiftTimeLabel(shift.startTime, shift.endTime)} · {shift.position}</p>)}</div>}
           <p className="mt-2 text-[11px] text-muted-foreground">Sent {dateLabel(request.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
         </div>
       </div>
@@ -724,14 +728,14 @@ function AcceptInvitePage() {
       <div className="mb-7 flex justify-center"><Brand /></div>
       <Show when="signed-in">
         <form onSubmit={submit} className="surface soft-shadow p-6 md:p-8">
-          <p className="eyebrow">A TEAM IS WAITING</p><h1 className="display-font mt-2 text-3xl font-extrabold">You’re invited.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the invite code from your manager to join their Slotted workspace.</p>
+          <p className="eyebrow">A TEAM IS WAITING</p><h1 className="display-font mt-2 text-3xl font-extrabold">You’re invited.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the invite code from your manager to join their Clopen workspace.</p>
           <label className="mt-6 block text-sm font-semibold">Invite code<input className="field mt-2" required value={code} onChange={e => setCode(e.target.value)} placeholder="Paste your invite code" data-testid="input-invite-code" /></label>
           {error && <p className="mt-3 text-sm text-destructive" role="alert" data-testid="status-invite-error">{error}</p>}
           <button className="btn-primary mt-5 w-full" disabled={accept.isPending || !code.trim()} data-testid="button-accept-invite">{accept.isPending ? 'Joining…' : 'Accept invitation'} <ArrowRight size={16} /></button>
         </form>
       </Show>
       <Show when="signed-out"><div className="surface p-7 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h1 className="display-font mt-4 text-2xl font-bold">Join your team.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in or create an account, then come back here to accept your invitation.</p><div className="mt-5 flex justify-center gap-2"><Link href={`/sign-in?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-secondary" data-testid="link-invite-sign-in">Sign in</Link><Link href={`/sign-up?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-primary" data-testid="link-invite-sign-up">Create account</Link></div></div></Show>
-      <Link href="/" className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-testid="link-invite-home"><ArrowLeft size={14} /> Back to Slotted</Link>
+      <Link href="/" className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-testid="link-invite-home"><ArrowLeft size={14} /> Back to Clopen</Link>
     </div>
   </div>;
 }
@@ -773,7 +777,7 @@ function Router() {
     signUpUrl={`${basePath}/sign-up`}
     localization={{
       signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to see what’s on this week.' } },
-      signUp: { start: { title: 'Make room for a better week', subtitle: 'Create your Slotted account.' } },
+      signUp: { start: { title: 'Make room for a better week', subtitle: 'Create your Clopen account.' } },
     }}
     routerPush={(to: string) => setLocation(stripBase(to))}
     routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}

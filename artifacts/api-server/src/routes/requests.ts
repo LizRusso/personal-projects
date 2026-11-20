@@ -15,6 +15,7 @@ import {
 } from "@workspace/api-zod";
 import { db, membersTable, requestsTable, shiftsTable } from "@workspace/db";
 import {
+  addDays,
   rejectUnauthenticated,
   requireMember,
   shiftResponse,
@@ -116,38 +117,41 @@ async function overlappingShifts(
       and(
         eq(shiftsTable.businessId, businessId),
         eq(shiftsTable.memberId, memberId),
-        gte(shiftsTable.date, startDate),
+        gte(shiftsTable.date, addDays(startDate, -1)),
         lte(shiftsTable.date, endDate),
       ),
     );
   return rows
-    .filter(({ shift }) => shift.id !== excludedShiftId)
+    .filter(
+      ({ shift }) =>
+        shift.id !== excludedShiftId &&
+        (shift.date >= startDate || shift.endTime <= shift.startTime),
+    )
     .map(({ shift, memberName }) => shiftResponse(shift, memberName));
 }
 
-function overlapsTime(
-  firstStart: string,
-  firstEnd: string,
-  secondStart: string,
-  secondEnd: string,
+function overlapsShifts(
+  first: { date: string; startTime: string; endTime: string },
+  second: { date: string; startTime: string; endTime: string },
 ): boolean {
   const minutes = (time: string) => {
     const [hours, mins] = time.split(":").map(Number);
     return hours * 60 + mins;
   };
-  const firstStartMinutes = minutes(firstStart);
-  const firstEndMinutes =
-    minutes(firstEnd) <= firstStartMinutes
-      ? minutes(firstEnd) + 24 * 60
-      : minutes(firstEnd);
-  const secondStartMinutes = minutes(secondStart);
-  const secondEndMinutes =
-    minutes(secondEnd) <= secondStartMinutes
-      ? minutes(secondEnd) + 24 * 60
-      : minutes(secondEnd);
+  const dayMinutes = (date: string) =>
+    Date.parse(`${date}T00:00:00.000Z`) / 60_000;
+  const interval = (shift: { date: string; startTime: string; endTime: string }) => {
+    const day = dayMinutes(shift.date);
+    const start = day + minutes(shift.startTime);
+    let end = day + minutes(shift.endTime);
+    if (end <= start) end += 24 * 60;
+    return { start, end };
+  };
+  const firstInterval = interval(first);
+  const secondInterval = interval(second);
   return (
-    firstStartMinutes < secondEndMinutes &&
-    secondStartMinutes < firstEndMinutes
+    firstInterval.start < secondInterval.end &&
+    secondInterval.start < firstInterval.end
   );
 }
 
@@ -381,12 +385,7 @@ router.post("/requests/:id/claim", async (req, res): Promise<void> => {
   );
   if (
     conflicts.some((conflict) =>
-      overlapsTime(
-        conflict.startTime,
-        conflict.endTime,
-        shift.startTime,
-        shift.endTime,
-      ),
+      overlapsShifts(conflict, shift),
     )
   ) {
     res.status(409).json({ error: "You already have a shift at that time." });
@@ -468,12 +467,7 @@ router.patch("/requests/:id", async (req, res): Promise<void> => {
         shift.id,
       );
       const conflict = overlapShifts.some((candidate) =>
-        overlapsTime(
-          candidate.startTime,
-          candidate.endTime,
-          shift.startTime,
-          shift.endTime,
-        ),
+        overlapsShifts(candidate, shift),
       );
       if (conflict) {
         res.status(409).json({ error: "The employee who claimed this shift is already scheduled at that time." });

@@ -24,7 +24,7 @@ export async function ensureDemoSeed(): Promise<void> {
     const [business] = await tx
       .insert(businessesTable)
       .values({
-        name: "Juniper & Co. Café",
+        name: "The Back Bar",
         isDemo: true,
         timezone: "America/Chicago",
       })
@@ -36,42 +36,42 @@ export async function ensureDemoSeed(): Promise<void> {
         {
           businessId: business.id,
           name: "Mina Park",
-          email: "mina@juniper.example.com",
+          email: "mina+clerk_test@example.com",
           role: "manager",
           status: "active",
         },
         {
           businessId: business.id,
           name: "Leah Morgan",
-          email: "leah@juniper.example.com",
+          email: "leah+clerk_test@example.com",
           role: "employee",
           status: "active",
         },
         {
           businessId: business.id,
           name: "Mateo Rivera",
-          email: "mateo@juniper.example.com",
+          email: "mateo+clerk_test@example.com",
           role: "employee",
           status: "active",
         },
         {
           businessId: business.id,
           name: "Priya Shah",
-          email: "priya@juniper.example.com",
+          email: "priya+clerk_test@example.com",
           role: "employee",
           status: "active",
         },
         {
           businessId: business.id,
           name: "Jonah Reed",
-          email: "jonah@juniper.example.com",
+          email: "jonah+clerk_test@example.com",
           role: "employee",
           status: "active",
         },
         {
           businessId: business.id,
           name: "Sam Chen",
-          email: "sam@juniper.example.com",
+          email: "sam+clerk_test@example.com",
           role: "employee",
           status: "active",
         },
@@ -86,21 +86,21 @@ export async function ensureDemoSeed(): Promise<void> {
     });
 
     const sampleShifts = [
-      { member: 1, day: 0, startTime: "07:00", endTime: "13:00", position: "Barista" },
-      { member: 2, day: 0, startTime: "13:00", endTime: "19:00", position: "Counter" },
-      { member: 5, day: 0, startTime: "10:00", endTime: "16:00", position: "Barista" },
-      { member: 2, day: 1, startTime: "08:00", endTime: "14:00", position: "Barista" },
-      { member: 3, day: 1, startTime: "13:00", endTime: "19:00", position: "Counter" },
-      { member: 1, day: 2, startTime: "09:00", endTime: "15:00", position: "Shift lead" },
-      { member: 4, day: 2, startTime: "14:00", endTime: "20:00", position: "Counter" },
-      { member: 3, day: 3, startTime: "08:00", endTime: "14:00", position: "Barista" },
-      { member: 5, day: 3, startTime: "13:00", endTime: "19:00", position: "Counter" },
-      { member: 1, day: 4, startTime: "08:00", endTime: "14:00", position: "Barista" },
-      { member: 4, day: 4, startTime: "14:00", endTime: "20:00", position: "Shift lead" },
-      { member: 4, day: 5, startTime: "12:00", endTime: "18:00", position: "Counter" },
-      { member: 2, day: 5, startTime: "10:00", endTime: "16:00", position: "Barista" },
-      { member: 3, day: 6, startTime: "09:00", endTime: "15:00", position: "Shift lead" },
-      { member: 5, day: 6, startTime: "11:00", endTime: "17:00", position: "Counter" },
+      { member: 1, day: 0, startTime: "18:00", endTime: "02:00", position: "Bartender" },
+      { member: 2, day: 0, startTime: "18:00", endTime: "00:00", position: "Barback" },
+      { member: 5, day: 0, startTime: "11:00", endTime: "17:00", position: "Server" },
+      { member: 2, day: 1, startTime: "10:00", endTime: "16:00", position: "Bartender" },
+      { member: 3, day: 1, startTime: "20:00", endTime: "02:00", position: "Door" },
+      { member: 1, day: 2, startTime: "18:00", endTime: "02:00", position: "Bartender" },
+      { member: 4, day: 2, startTime: "14:00", endTime: "20:00", position: "Server" },
+      { member: 3, day: 3, startTime: "10:00", endTime: "16:00", position: "Server" },
+      { member: 5, day: 3, startTime: "19:00", endTime: "02:00", position: "Barback" },
+      { member: 1, day: 4, startTime: "12:00", endTime: "18:00", position: "Server" },
+      { member: 4, day: 4, startTime: "18:00", endTime: "02:00", position: "Bartender" },
+      { member: 4, day: 5, startTime: "12:00", endTime: "18:00", position: "Barback" },
+      { member: 2, day: 5, startTime: "20:00", endTime: "02:00", position: "Door" },
+      { member: 3, day: 6, startTime: "11:00", endTime: "17:00", position: "Server" },
+      { member: 5, day: 6, startTime: "18:00", endTime: "02:00", position: "Door" },
     ];
 
     const insertedShifts = await tx

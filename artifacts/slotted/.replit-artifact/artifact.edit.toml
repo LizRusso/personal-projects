@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Clopen"
+description = "Clopen is a mobile-friendly employee scheduling tool for small businesses. Managers build and publish weekly schedules and review staff requests; employees check shifts, set availability, request time off, and offer shift trades."
+version = "1.0.0"
+id = "artifacts/slotted"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24565
+
+[services.development]
+run = "pnpm --filter @workspace/slotted run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/slotted", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/slotted/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24565"
+BASE_PATH = "/"

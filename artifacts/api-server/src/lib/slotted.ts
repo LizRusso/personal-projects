@@ -36,7 +36,7 @@ export async function getClerkProfile(userId: string): Promise<ClerkProfile> {
   const name =
     [user.firstName, user.lastName].filter(Boolean).join(" ") ||
     email.split("@")[0] ||
-    "Slotted teammate";
+    "Clopen teammate";
 
   return { userId, email: email.toLowerCase(), name };
 }
