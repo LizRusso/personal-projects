@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RecentShiftClaim } from './recentShiftClaim';
 
 export interface DashboardSummary {
   weekStart: string;
@@ -13,4 +14,12 @@ export interface DashboardSummary {
   scheduledHours: number;
   employeeCount: number;
   pendingRequests: number;
+  openShiftCount: number;
+  urgentOpenShiftCount: number;
+  recentClaims: RecentShiftClaim[];
+  totalHours: number;
+  overtimeHours: number;
+  unfilledHours: number;
+  laborCostCents: number;
+  missingRateCount: number;
 }

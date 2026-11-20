@@ -76,12 +76,18 @@ export const ClaimDemoWorkspaceResponse = zod.object({
 /**
  * @summary List business employees and pending invitations
  */
+export const listTeamResponseHourlyRateMin = 0;
+export const listTeamResponseHourlyRateMultipleOf = 0.01;
+
+
+
 export const ListTeamResponseItem = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
   "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
+  "hourlyRate": zod.number().min(listTeamResponseHourlyRateMin).multipleOf(listTeamResponseHourlyRateMultipleOf).nullish(),
   "status": zod.enum(['active', 'invited'])
 })
 export const ListTeamResponse = zod.array(ListTeamResponseItem)
@@ -94,9 +100,20 @@ export const UpdateTeamMemberTitleParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const updateTeamMemberTitleBodyHourlyRateMin = 0;
+export const updateTeamMemberTitleBodyHourlyRateMultipleOf = 0.01;
+
+
+
 export const UpdateTeamMemberTitleBody = zod.object({
-  "jobTitle": zod.enum(['Barback', 'Bartender'])
+  "jobTitle": zod.enum(['Barback', 'Bartender']).optional(),
+  "hourlyRate": zod.number().min(updateTeamMemberTitleBodyHourlyRateMin).multipleOf(updateTeamMemberTitleBodyHourlyRateMultipleOf).nullish()
 })
+
+export const updateTeamMemberTitleResponseHourlyRateMin = 0;
+export const updateTeamMemberTitleResponseHourlyRateMultipleOf = 0.01;
+
+
 
 export const UpdateTeamMemberTitleResponse = zod.object({
   "id": zod.number().int(),
@@ -104,6 +121,7 @@ export const UpdateTeamMemberTitleResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
   "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
+  "hourlyRate": zod.number().min(updateTeamMemberTitleResponseHourlyRateMin).multipleOf(updateTeamMemberTitleResponseHourlyRateMultipleOf).nullish(),
   "status": zod.enum(['active', 'invited'])
 })
 
@@ -167,7 +185,23 @@ export const GetDashboardSummaryResponse = zod.object({
   "shiftCount": zod.number().int(),
   "scheduledHours": zod.number(),
   "employeeCount": zod.number().int(),
-  "pendingRequests": zod.number().int()
+  "pendingRequests": zod.number().int(),
+  "openShiftCount": zod.number().int(),
+  "urgentOpenShiftCount": zod.number().int(),
+  "recentClaims": zod.array(zod.object({
+  "shiftId": zod.number().int(),
+  "memberName": zod.string(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string(),
+  "claimedAt": zod.string().datetime({"offset":true})
+})),
+  "totalHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "unfilledHours": zod.number(),
+  "laborCostCents": zod.number().int(),
+  "missingRateCount": zod.number().int()
 })
 
 
@@ -178,6 +212,11 @@ export const GetScheduleQueryParams = zod.object({
   "weekStart": zod.coerce.string().date()
 })
 
+export const getScheduleResponseEmployeesItemHourlyRateMin = 0;
+export const getScheduleResponseEmployeesItemHourlyRateMultipleOf = 0.01;
+
+
+
 export const GetScheduleResponse = zod.object({
   "weekStart": zod.string().date(),
   "published": zod.boolean(),
@@ -187,19 +226,30 @@ export const GetScheduleResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
   "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
+  "hourlyRate": zod.number().min(getScheduleResponseEmployeesItemHourlyRateMin).multipleOf(getScheduleResponseEmployeesItemHourlyRateMultipleOf).nullish(),
   "status": zod.enum(['active', 'invited'])
 })),
   "shifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 
@@ -211,6 +261,11 @@ export const PublishScheduleBody = zod.object({
   "weekStart": zod.string().date()
 })
 
+export const publishScheduleResponseEmployeesItemHourlyRateMin = 0;
+export const publishScheduleResponseEmployeesItemHourlyRateMultipleOf = 0.01;
+
+
+
 export const PublishScheduleResponse = zod.object({
   "weekStart": zod.string().date(),
   "published": zod.boolean(),
@@ -220,19 +275,30 @@ export const PublishScheduleResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['manager', 'employee']),
   "jobTitle": zod.union([zod.literal('Barback'),zod.literal('Bartender'),zod.literal('Management'),zod.literal(null)]).nullable(),
+  "hourlyRate": zod.number().min(publishScheduleResponseEmployeesItemHourlyRateMin).multipleOf(publishScheduleResponseEmployeesItemHourlyRateMultipleOf).nullish(),
   "status": zod.enum(['active', 'invited'])
 })),
   "shifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 
@@ -260,15 +326,174 @@ export const CreateShiftBody = zod.object({
 
 export const CreateShiftResponse = zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
+})
+
+
+/**
+ * @summary List open shifts for the current business
+ */
+export const ListOpenShiftsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string(),
+  "note": zod.string().nullable(),
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
+}).and(zod.object({
+  "availabilityWarning": zod.boolean()
+}))
+export const ListOpenShiftsResponse = zod.array(ListOpenShiftsResponseItem)
+
+
+/**
+ * @summary Post an unassigned open shift
+ */
+export const createOpenShiftBodyStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createOpenShiftBodyEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createOpenShiftBodyPositionMax = 80;
+
+export const createOpenShiftBodyNoteMax = 500;
+
+
+
+export const CreateOpenShiftBody = zod.object({
+  "date": zod.string().date(),
+  "startTime": zod.string().regex(createOpenShiftBodyStartTimeRegExp),
+  "endTime": zod.string().regex(createOpenShiftBodyEndTimeRegExp),
+  "position": zod.string().min(1).max(createOpenShiftBodyPositionMax),
+  "note": zod.string().max(createOpenShiftBodyNoteMax).optional(),
+  "isUrgent": zod.boolean().optional()
+})
+
+export const CreateOpenShiftResponse = zod.object({
+  "id": zod.number().int(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string(),
+  "note": zod.string().nullable(),
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
+})
+
+
+/**
+ * @summary Claim an open shift
+ */
+export const ClaimOpenShiftParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ClaimOpenShiftResponse = zod.object({
+  "shift": zod.object({
+  "id": zod.number().int(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string(),
+  "note": zod.string().nullable(),
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
+}),
+  "availabilityWarning": zod.boolean(),
+  "overtimeWarning": zod.union([zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Turn an assigned shift into an open shift
+ */
+export const MarkShiftOpenParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const MarkShiftOpenBody = zod.object({
+  "isUrgent": zod.boolean()
+})
+
+export const MarkShiftOpenResponse = zod.object({
+  "id": zod.number().int(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
+  "date": zod.string().date(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "position": zod.string(),
+  "note": zod.string().nullable(),
+  "published": zod.boolean(),
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 })
 
 
@@ -299,15 +524,25 @@ export const UpdateShiftBody = zod.object({
 
 export const UpdateShiftResponse = zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 })
 
 
@@ -330,15 +565,25 @@ export const ListMyShiftsQueryParams = zod.object({
 
 export const ListMyShiftsResponseItem = zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 })
 export const ListMyShiftsResponse = zod.array(ListMyShiftsResponseItem)
 
@@ -407,15 +652,25 @@ export const ListRequestsResponseItem = zod.object({
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 export const ListRequestsResponse = zod.array(ListRequestsResponseItem)
@@ -463,15 +718,25 @@ export const CreateTimeOffRequestResponse = zod.object({
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 
@@ -535,15 +800,25 @@ export const CreateTradeRequestResponse = zod.object({
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 
@@ -584,15 +859,25 @@ export const ClaimTradeResponse = zod.object({
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 
@@ -638,28 +923,48 @@ export const DecideRequestResponse = zod.object({
   "createdAt": zod.string().datetime({"offset":true}),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 }),
   "overlapShifts": zod.array(zod.object({
   "id": zod.number().int(),
-  "memberId": zod.number().int(),
-  "memberName": zod.string(),
+  "memberId": zod.number().int().nullable(),
+  "memberName": zod.string().nullable(),
   "date": zod.string().date(),
   "startTime": zod.string(),
   "endTime": zod.string(),
   "position": zod.string(),
   "note": zod.string().nullable(),
   "published": zod.boolean(),
-  "availabilityConflict": zod.boolean().optional()
+  "availabilityConflict": zod.boolean().optional(),
+  "isOpen": zod.boolean(),
+  "isUrgent": zod.boolean(),
+  "claimedAt": zod.string().datetime({"offset":true}).nullable(),
+  "availabilityWarning": zod.boolean().optional(),
+  "overtimeWarning": zod.object({
+  "employeeName": zod.string(),
+  "weeklyHours": zod.number(),
+  "overtimeHours": zod.number(),
+  "message": zod.string()
+}).optional()
 }))
 })
 

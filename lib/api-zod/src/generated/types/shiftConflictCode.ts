@@ -12,4 +12,6 @@ export type ShiftConflictCode = typeof ShiftConflictCode[keyof typeof ShiftConfl
 export const ShiftConflictCode = {
   EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
   SHIFT_OVERLAP: 'SHIFT_OVERLAP',
+  OPEN_SHIFT_CLAIMED: 'OPEN_SHIFT_CLAIMED',
+  SHIFT_HAS_PENDING_REQUESTS: 'SHIFT_HAS_PENDING_REQUESTS',
 } as const;

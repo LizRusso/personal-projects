@@ -75,6 +75,11 @@ export interface TeamMember {
   role: Role;
   /** @nullable */
   jobTitle: TeamMemberJobTitle;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  hourlyRate?: number | null;
   status: TeamMemberStatus;
 }
 
@@ -105,7 +110,12 @@ export const TeamMemberUpdateJobTitle = {
 } as const;
 
 export interface TeamMemberUpdate {
-  jobTitle: TeamMemberUpdateJobTitle;
+  jobTitle?: TeamMemberUpdateJobTitle;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  hourlyRate?: number | null;
 }
 
 export type InviteResultJobTitle = typeof InviteResultJobTitle[keyof typeof InviteResultJobTitle];
@@ -138,10 +148,19 @@ export interface AcceptInviteInput {
   inviteCode: string;
 }
 
+export interface OvertimeWarning {
+  employeeName: string;
+  weeklyHours: number;
+  overtimeHours: number;
+  message: string;
+}
+
 export interface Shift {
   id: number;
-  memberId: number;
-  memberName: string;
+  /** @nullable */
+  memberId: number | null;
+  /** @nullable */
+  memberName: string | null;
   date: string;
   startTime: string;
   endTime: string;
@@ -150,6 +169,42 @@ export interface Shift {
   note: string | null;
   published: boolean;
   availabilityConflict?: boolean;
+  isOpen: boolean;
+  isUrgent: boolean;
+  /** @nullable */
+  claimedAt: string | null;
+  availabilityWarning?: boolean;
+  overtimeWarning?: OvertimeWarning;
+}
+
+export interface OpenShiftInput {
+  date: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  startTime: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  endTime: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  position: string;
+  /** @maxLength 500 */
+  note?: string;
+  isUrgent?: boolean;
+}
+
+export type OpenShiftItem = Shift & {
+  availabilityWarning: boolean;
+};
+
+export interface MarkShiftOpenInput {
+  isUrgent: boolean;
+}
+
+export interface ClaimOpenShiftResult {
+  shift: Shift;
+  availabilityWarning: boolean;
+  overtimeWarning: OvertimeWarning | null;
 }
 
 export type ShiftConflictCode = typeof ShiftConflictCode[keyof typeof ShiftConflictCode];
@@ -158,6 +213,8 @@ export type ShiftConflictCode = typeof ShiftConflictCode[keyof typeof ShiftConfl
 export const ShiftConflictCode = {
   EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
   SHIFT_OVERLAP: 'SHIFT_OVERLAP',
+  OPEN_SHIFT_CLAIMED: 'OPEN_SHIFT_CLAIMED',
+  SHIFT_HAS_PENDING_REQUESTS: 'SHIFT_HAS_PENDING_REQUESTS',
 } as const;
 
 export interface ShiftConflict {
@@ -375,6 +432,16 @@ export interface RequestDecisionResult {
   overlapShifts: Shift[];
 }
 
+export interface RecentShiftClaim {
+  shiftId: number;
+  memberName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  position: string;
+  claimedAt: string;
+}
+
 export interface DashboardSummary {
   weekStart: string;
   published: boolean;
@@ -382,6 +449,14 @@ export interface DashboardSummary {
   scheduledHours: number;
   employeeCount: number;
   pendingRequests: number;
+  openShiftCount: number;
+  urgentOpenShiftCount: number;
+  recentClaims: RecentShiftClaim[];
+  totalHours: number;
+  overtimeHours: number;
+  unfilledHours: number;
+  laborCostCents: number;
+  missingRateCount: number;
 }
 
 export type GetDashboardSummaryParams = {

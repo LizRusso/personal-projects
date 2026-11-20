@@ -29,13 +29,14 @@ import {
 
 const router: IRouter = Router();
 
-function memberResponse(member: typeof membersTable.$inferSelect) {
+function memberResponse(member: typeof membersTable.$inferSelect, includeRate = false) {
   return {
     id: member.id,
     name: member.name,
     email: member.email,
     role: member.role === "manager" ? "manager" : "employee",
     jobTitle: member.role === "manager" ? "Management" : member.jobTitle,
+    ...(includeRate ? { hourlyRate: member.hourlyRateCents === null ? null : member.hourlyRateCents / 100 } : {}),
     status: member.status === "invited" ? "invited" : "active",
   };
 }
@@ -149,7 +150,7 @@ router.get("/team", async (req, res): Promise<void> => {
     .where(eq(membersTable.businessId, member.businessId))
     .orderBy(membersTable.name);
 
-  res.json(ListTeamResponse.parse(members.map(memberResponse)));
+  res.json(ListTeamResponse.parse(members.map((entry) => memberResponse(entry, member.role === "manager"))));
 });
 
 router.patch("/team/:id", async (req, res): Promise<void> => {
@@ -163,9 +164,18 @@ router.patch("/team/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a valid employee and job title." });
     return;
   }
+  const changes: { jobTitle?: string; hourlyRateCents?: number | null } = {};
+  if (body.data.jobTitle !== undefined) changes.jobTitle = body.data.jobTitle;
+  if (body.data.hourlyRate !== undefined) {
+    changes.hourlyRateCents = body.data.hourlyRate === null ? null : Math.round(body.data.hourlyRate * 100);
+  }
+  if (!Object.keys(changes).length) {
+    res.status(400).json({ error: "Choose a job title or enter an hourly rate." });
+    return;
+  }
   const [updated] = await db
     .update(membersTable)
-    .set({ jobTitle: body.data.jobTitle })
+    .set(changes)
     .where(and(
       eq(membersTable.id, params.data.id),
       eq(membersTable.businessId, manager.businessId),
@@ -176,7 +186,7 @@ router.patch("/team/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Employee not found." });
     return;
   }
-  res.json(UpdateTeamMemberTitleResponse.parse(memberResponse(updated)));
+  res.json(UpdateTeamMemberTitleResponse.parse(memberResponse(updated, true)));
 });
 
 router.post("/team/invites", async (req, res): Promise<void> => {
@@ -222,7 +232,7 @@ router.post("/team/invites", async (req, res): Promise<void> => {
 
   res.status(201).json(
     CreateTeamInviteResponse.parse({
-      ...memberResponse(invite),
+      ...memberResponse(invite, true),
       inviteCode,
     }),
   );

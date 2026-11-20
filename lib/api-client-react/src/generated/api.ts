@@ -24,6 +24,7 @@ import type {
   Availability,
   AvailabilityUpdate,
   BusinessInput,
+  ClaimOpenShiftResult,
   DashboardSummary,
   GetAvailabilityParams,
   GetDashboardSummaryParams,
@@ -32,6 +33,9 @@ import type {
   InviteInput,
   InviteResult,
   ListMyShiftsParams,
+  MarkShiftOpenInput,
+  OpenShiftInput,
+  OpenShiftItem,
   PublishInput,
   RequestDecision,
   RequestDecisionResult,
@@ -1077,6 +1081,334 @@ export const useCreateShift = <TError = ErrorType<ShiftConflict>,
         TContext
       > => {
       return useMutation(getCreateShiftMutationOptions(options));
+    }
+
+export const getListOpenShiftsUrl = () => {
+
+
+
+
+  return `/api/open-shifts`
+}
+
+/**
+ * @summary List open shifts for the current business
+ */
+export const listOpenShifts = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpenShiftItem[]> => {
+
+  return customFetch<OpenShiftItem[]>(getListOpenShiftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpenShiftsQueryKey = () => {
+    return [
+    `/api/open-shifts`
+    ] as const;
+    }
+
+
+export const getListOpenShiftsQueryOptions = <TData = Awaited<ReturnType<typeof listOpenShifts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpenShifts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpenShiftsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpenShifts>>> = ({ signal }) => listOpenShifts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpenShifts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOpenShiftsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpenShifts>>>
+export type ListOpenShiftsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List open shifts for the current business
+ */
+
+export function useListOpenShifts<TData = Awaited<ReturnType<typeof listOpenShifts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpenShifts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOpenShiftsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateOpenShiftUrl = () => {
+
+
+
+
+  return `/api/open-shifts`
+}
+
+/**
+ * @summary Post an unassigned open shift
+ */
+export const createOpenShift = async (openShiftInput: OpenShiftInput, options?: Parameters<typeof customFetch>[1]): Promise<Shift> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Shift>(getCreateOpenShiftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openShiftInput)
+  }
+);}
+
+
+
+
+
+export const getCreateOpenShiftMutationKey = () => ['createOpenShift'] as const;
+
+export const getCreateOpenShiftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenShift>>, TError,CreateOpenShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOpenShift>>, TError,CreateOpenShiftMutationVariables, TContext> => {
+
+const mutationKey = getCreateOpenShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOpenShift>>, CreateOpenShiftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOpenShift(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOpenShiftMutationResult = NonNullable<Awaited<ReturnType<typeof createOpenShift>>>
+    export type CreateOpenShiftMutationBody = BodyType<OpenShiftInput>
+    export type CreateOpenShiftMutationError = ErrorType<unknown>
+    export type CreateOpenShiftMutationVariables = {data: BodyType<OpenShiftInput>}
+
+    /**
+ * @summary Post an unassigned open shift
+ */
+export const useCreateOpenShift = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenShift>>, TError,CreateOpenShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOpenShift>>,
+        TError,
+        CreateOpenShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOpenShiftMutationOptions(options));
+    }
+
+export const getClaimOpenShiftUrl = (id: number,) => {
+
+
+
+
+  return `/api/open-shifts/${id}/claim`
+}
+
+/**
+ * @summary Claim an open shift
+ */
+export const claimOpenShift = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<ClaimOpenShiftResult> => {
+
+  return customFetch<ClaimOpenShiftResult>(getClaimOpenShiftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getClaimOpenShiftMutationKey = () => ['claimOpenShift'] as const;
+
+export const getClaimOpenShiftMutationOptions = <TError = ErrorType<ShiftConflict>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimOpenShift>>, TError,ClaimOpenShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimOpenShift>>, TError,ClaimOpenShiftMutationVariables, TContext> => {
+
+const mutationKey = getClaimOpenShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimOpenShift>>, ClaimOpenShiftMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  claimOpenShift(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClaimOpenShiftMutationResult = NonNullable<Awaited<ReturnType<typeof claimOpenShift>>>
+
+    export type ClaimOpenShiftMutationError = ErrorType<ShiftConflict>
+    export type ClaimOpenShiftMutationVariables = {id: number}
+
+    /**
+ * @summary Claim an open shift
+ */
+export const useClaimOpenShift = <TError = ErrorType<ShiftConflict>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimOpenShift>>, TError,ClaimOpenShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof claimOpenShift>>,
+        TError,
+        ClaimOpenShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClaimOpenShiftMutationOptions(options));
+    }
+
+export const getMarkShiftOpenUrl = (id: number,) => {
+
+
+
+
+  return `/api/shifts/${id}/open`
+}
+
+/**
+ * @summary Turn an assigned shift into an open shift
+ */
+export const markShiftOpen = async (id: number,
+    markShiftOpenInput: MarkShiftOpenInput, options?: Parameters<typeof customFetch>[1]): Promise<Shift> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Shift>(getMarkShiftOpenUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(markShiftOpenInput)
+  }
+);}
+
+
+
+
+
+export const getMarkShiftOpenMutationKey = () => ['markShiftOpen'] as const;
+
+export const getMarkShiftOpenMutationOptions = <TError = ErrorType<ShiftConflict>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markShiftOpen>>, TError,MarkShiftOpenMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markShiftOpen>>, TError,MarkShiftOpenMutationVariables, TContext> => {
+
+const mutationKey = getMarkShiftOpenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markShiftOpen>>, MarkShiftOpenMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  markShiftOpen(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkShiftOpenMutationResult = NonNullable<Awaited<ReturnType<typeof markShiftOpen>>>
+    export type MarkShiftOpenMutationBody = BodyType<MarkShiftOpenInput>
+    export type MarkShiftOpenMutationError = ErrorType<ShiftConflict>
+    export type MarkShiftOpenMutationVariables = {id: number;data: BodyType<MarkShiftOpenInput>}
+
+    /**
+ * @summary Turn an assigned shift into an open shift
+ */
+export const useMarkShiftOpen = <TError = ErrorType<ShiftConflict>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markShiftOpen>>, TError,MarkShiftOpenMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markShiftOpen>>,
+        TError,
+        MarkShiftOpenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkShiftOpenMutationOptions(options));
     }
 
 export const getUpdateShiftUrl = (id: number,) => {

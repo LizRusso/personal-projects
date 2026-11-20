@@ -16,5 +16,10 @@ export interface TeamMember {
   role: Role;
   /** @nullable */
   jobTitle: TeamMemberJobTitle;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  hourlyRate?: number | null;
   status: TeamMemberStatus;
 }

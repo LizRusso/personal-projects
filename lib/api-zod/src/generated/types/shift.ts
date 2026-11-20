@@ -5,11 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OvertimeWarning } from './overtimeWarning';
 
 export interface Shift {
   id: number;
-  memberId: number;
-  memberName: string;
+  /** @nullable */
+  memberId: number | null;
+  /** @nullable */
+  memberName: string | null;
   date: string;
   startTime: string;
   endTime: string;
@@ -18,4 +21,10 @@ export interface Shift {
   note: string | null;
   published: boolean;
   availabilityConflict?: boolean;
+  isOpen: boolean;
+  isUrgent: boolean;
+  /** @nullable */
+  claimedAt: string | null;
+  availabilityWarning?: boolean;
+  overtimeWarning?: OvertimeWarning;
 }

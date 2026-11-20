@@ -6,11 +6,13 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import {
   useAcceptTeamInvite, useClaimDemoWorkspace, useClaimTrade, useCreateBusiness,
   useCreateShift, useCreateTeamInvite, useCreateTimeOffRequest, useCreateTradeRequest,
+  useCreateOpenShift, useListOpenShifts, useClaimOpenShift, useMarkShiftOpen,
   useDecideRequest, useDeleteShift, useGetAvailability, useGetCurrentUser,
   useGetDashboardSummary, useGetSchedule, useListMyShifts, useListRequests, useListTeam,
   usePublishSchedule, useUpdateAvailability, useUpdateShift, useUpdateTeamMemberTitle,
   getGetCurrentUserQueryKey, getGetDashboardSummaryQueryKey, getGetScheduleQueryKey,
   getGetAvailabilityQueryKey, getListMyShiftsQueryKey, getListRequestsQueryKey, getListTeamQueryKey,
+  getListOpenShiftsQueryKey,
   useListTradeEligibleShifts, getListTradeEligibleShiftsQueryKey,
   type Shift, type TeamMember, type ScheduleRequest, type Availability,
 } from '@workspace/api-client-react';
@@ -309,7 +311,7 @@ function Dashboard() {
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
   const weekStart = dateKey(mondayOf());
-  const summary = useGetDashboardSummary({ weekStart }, { query: { queryKey: getGetDashboardSummaryQueryKey({ weekStart }), enabled: !!user?.business && user?.role === 'manager' } });
+  const summary = useGetDashboardSummary({ weekStart }, { query: { queryKey: getGetDashboardSummaryQueryKey({ weekStart }), enabled: !!user?.business && user?.role === 'manager', refetchInterval: 15000 } });
   const createBusiness = useCreateBusiness();
   const claimDemo = useClaimDemoWorkspace();
   const refreshUser = () => client.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
@@ -351,6 +353,17 @@ function Dashboard() {
         <p className="display-font mt-4 text-3xl font-extrabold" data-testid={`metric-${label.toLowerCase().replaceAll(' ', '-')}`}>{value}</p>
       </div>)}
     </div>
+    <div className="mt-4 grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
+      <Link href="/schedule" className={`surface flex items-center justify-between p-5 ${summary.data?.urgentOpenShiftCount ? 'border-red-300 bg-red-50' : ''}`} data-testid="card-open-shift-summary">
+        <div><p className="text-sm font-semibold">Unfilled open shifts</p><p className="display-font mt-2 text-3xl font-extrabold">{summary.data?.openShiftCount ?? 0}</p>{!!summary.data?.urgentOpenShiftCount && <p className="mt-1 text-xs font-bold text-red-700">{summary.data.urgentOpenShiftCount} urgent</p>}</div>
+        <div className={`grid h-10 w-10 place-items-center rounded-xl ${summary.data?.urgentOpenShiftCount ? 'bg-red-100 text-red-700' : 'bg-muted text-muted-foreground'}`}><AlertTriangle size={18} /></div>
+      </Link>
+      {!!summary.data?.recentClaims.length && <section className="surface p-5" data-testid="list-recent-open-shift-claims"><h2 className="text-sm font-semibold">Recently claimed</h2><div className="mt-2 divide-y divide-border">{summary.data.recentClaims.map(claim => <p key={claim.shiftId} className="py-2 text-xs text-muted-foreground"><strong className="text-foreground">Claimed by {claim.memberName}</strong> · {claim.position} · {dateLabel(claim.date)} at {new Date(claim.claimedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>)}</div></section>}
+    </div>
+    <section className="surface mt-4 p-5 md:flex md:items-center md:justify-between" data-testid="card-labor-summary">
+      <div><p className="eyebrow">WEEKLY LABOR</p><h2 className="display-font mt-1 text-2xl font-bold">{formatCurrency(summary.data?.laborCostCents ?? 0)}</h2><p className="mt-1 text-sm text-muted-foreground">Estimated labor cost, including overtime premium</p>{!!summary.data?.missingRateCount && <p className="mt-2 text-xs font-semibold text-amber-700">{summary.data.missingRateCount} {summary.data.missingRateCount === 1 ? 'person has' : 'people have'} no pay rate set; cost excludes their shifts.</p>}</div>
+      <div className="mt-4 grid grid-cols-3 gap-4 text-center md:mt-0"><div><p className="text-lg font-bold">{hoursLabel(summary.data?.totalHours ?? 0)}</p><p className="text-[11px] text-muted-foreground">Hours</p></div><div><p className="text-lg font-bold">{hoursLabel(summary.data?.overtimeHours ?? 0)}</p><p className="text-[11px] text-muted-foreground">Overtime hrs</p></div><div><p className="text-lg font-bold">{hoursLabel(summary.data?.unfilledHours ?? 0)}</p><p className="text-[11px] text-muted-foreground">Unfilled hrs</p></div></div>
+    </section>
     <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_.8fr]">
       <div className="surface p-5 md:p-6">
         <div className="flex items-center justify-between"><div><p className="eyebrow">THE WEEK AHEAD</p><h2 className="display-font mt-1 text-xl font-bold">{summary.data?.shiftCount ? 'Your schedule is taking shape.' : 'No shifts yet. Enjoy the peace while it lasts.'}</h2></div><Link href="/schedule" className="rounded-lg p-2 text-muted-foreground hover:bg-muted" aria-label="Open schedule" data-testid="link-overview-schedule"><ArrowUpRight size={18} /></Link></div>
@@ -369,8 +382,12 @@ function Dashboard() {
 
 function EmployeeDashboard() {
   const { data: user } = useGetCurrentUser();
+  const client = useQueryClient();
   const fromDate = dateKey(new Date());
   const shifts = useListMyShifts({ fromDate }, { query: { queryKey: getListMyShiftsQueryKey({ fromDate }) } });
+  const openShiftsQuery = useListOpenShifts({ query: { queryKey: getListOpenShiftsQueryKey(), refetchInterval: 15000 } });
+  const claimOpenShift = useClaimOpenShift();
+  const [notice, setNotice] = useState('');
   const upcoming = shifts.data ?? [];
   if (shifts.isLoading) return <LoadingBlock />;
   if (shifts.isError) return <ErrorState onRetry={() => shifts.refetch()} />;
@@ -382,6 +399,10 @@ function EmployeeDashboard() {
         <div className="flex items-center justify-between border-b border-border pb-4"><div><p className="eyebrow">UP NEXT</p><h2 className="display-font mt-1 text-xl font-bold">{upcoming.length ? `${upcoming.length} upcoming shift${upcoming.length === 1 ? '' : 's'}` : 'No shifts yet. Enjoy the peace while it lasts.'}</h2></div><CalendarDays className="text-muted-foreground" size={20} /></div>
         {upcoming.length ? <div className="divide-y divide-border">{upcoming.map(shift => <ShiftRow key={shift.id} shift={shift} right={<Link href="/requests" className="btn-secondary px-3 py-2 text-xs">Change shift <ArrowUpRight size={14} /></Link>} />)}</div> : <div className="py-12 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><CalendarDays size={23} /></div><p className="mt-4 font-semibold">Nothing on the calendar just yet.</p><p className="mt-1 text-sm text-muted-foreground">When your manager publishes the schedule, it’ll show up here.</p></div>}
       </section>
+      <section className="surface p-5 md:p-7" data-testid="section-open-shifts">
+        <div className="flex items-center justify-between border-b border-border pb-4"><div><p className="eyebrow">PICK UP A SHIFT</p><h2 className="display-font mt-1 text-xl font-bold">Open shifts</h2></div><AlertTriangle size={19} className="text-muted-foreground" /></div>
+        {openShiftsQuery.isLoading ? <p className="py-5 text-sm text-muted-foreground">Checking for open shifts…</p> : openShiftsQuery.isError ? <p className="py-5 text-sm text-destructive">Couldn’t load open shifts.</p> : openShiftsQuery.data?.length ? <div className="divide-y divide-border">{openShiftsQuery.data.map(shift => <div key={shift.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" data-testid={`card-open-shift-${shift.id}`}><div><div className="flex items-center gap-2"><strong className="text-sm">{shift.position}</strong>{shift.isUrgent && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase text-red-700">Urgent</span>}</div><p className="mt-1 text-xs text-muted-foreground">{dateLabel(shift.date)} · {shiftTimeLabel(shift.startTime, shift.endTime)}</p>{shift.note && <p className="mt-1 text-xs text-muted-foreground">{shift.note}</p>}{shift.availabilityWarning && <p className="mt-1 text-xs font-medium text-amber-700">You marked yourself unavailable this day. You can still claim it.</p>}</div><button className="btn-primary px-3 py-2 text-xs" disabled={claimOpenShift.isPending} onClick={() => claimOpenShift.mutate({ id: shift.id }, { onSuccess: result => { client.invalidateQueries({ queryKey: getListOpenShiftsQueryKey() }); client.invalidateQueries({ queryKey: getListMyShiftsQueryKey() }); client.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() }); client.invalidateQueries({ queryKey: getGetScheduleQueryKey() }); setNotice([result.availabilityWarning ? 'Shift claimed. You had marked yourself unavailable that day.' : 'Shift claimed. You’re on the schedule.', result.overtimeWarning?.message].filter(Boolean).join(' ')); }, onError: failure => { const data = (failure as { data?: { error?: string } })?.data; setNotice(data?.error || 'Couldn’t claim that shift. It may already be taken.'); openShiftsQuery.refetch(); } })} data-testid={`button-claim-open-shift-${shift.id}`}>Claim</button></div>)}</div> : <p className="py-6 text-sm text-muted-foreground">No open shifts right now.</p>}
+      </section>
       <div className="space-y-4">
         <Link href="/availability" className="block rounded-2xl bg-[#293744] p-6 text-[#f7f5ef] transition hover:-translate-y-0.5" data-testid="link-set-availability">
           <p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#b3c28c]">MAKE YOURSELF KNOWN</p><h2 className="display-font mt-3 text-2xl font-bold">Set your availability.</h2><p className="mt-2 text-sm leading-6 text-white/65">Let your manager know when you’re free to work.</p><span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#d7e7a7]">Update availability <ArrowRight size={15} /></span>
@@ -389,6 +410,35 @@ function EmployeeDashboard() {
         <Link href="/requests" className="surface block p-5 hover:bg-muted/40" data-testid="link-employee-requests"><p className="eyebrow">NEED A CHANGE?</p><h3 className="mt-2 font-semibold">Request time off or change a shift.</h3><span className="mt-3 inline-flex items-center gap-2 text-sm font-semibold">Open requests <ArrowRight size={15} /></span></Link>
       </div>
     </div>
+    {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
+  </div>;
+}
+
+function HourlyRateEditor({ member }: { member: TeamMember }) {
+  const client = useQueryClient();
+  const update = useUpdateTeamMemberTitle();
+  const [value, setValue] = useState(member.hourlyRate == null ? '' : member.hourlyRate.toFixed(2));
+  const [error, setError] = useState('');
+  useEffect(() => setValue(member.hourlyRate == null ? '' : member.hourlyRate.toFixed(2)), [member.hourlyRate]);
+  const save = () => {
+    if (value.trim() && (!Number.isFinite(Number(value)) || Number(value) < 0 || !/^\d+(\.\d{1,2})?$/.test(value.trim()))) {
+      setError('Enter a non-negative rate with up to two decimals.');
+      return;
+    }
+    setError('');
+    update.mutate({ id: member.id, data: { hourlyRate: value.trim() ? Number(value) : null } }, {
+      onSuccess: () => client.invalidateQueries({ queryKey: getListTeamQueryKey() }),
+      onError: () => setError('Couldn’t save this pay rate.'),
+    });
+  };
+  return <div className="flex flex-col items-end gap-1">
+    <div className="flex items-center gap-1.5">
+      <label className="sr-only" htmlFor={`hourly-rate-${member.id}`}>Hourly rate for {member.name}</label>
+      <span className="text-xs text-muted-foreground">$</span>
+      <input id={`hourly-rate-${member.id}`} type="number" min="0" step="0.01" value={value} onChange={event => setValue(event.target.value)} placeholder="—" className="w-[78px] rounded-lg border border-border bg-card px-2 py-1.5 text-xs" disabled={update.isPending} data-testid={`input-hourly-rate-${member.id}`} />
+      <button type="button" onClick={save} disabled={update.isPending} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-[#526439] hover:bg-[#edf1e2]" data-testid={`button-save-hourly-rate-${member.id}`}>{update.isPending ? 'Saving…' : 'Save'}</button>
+    </div>
+    {error && <span className="max-w-[160px] text-right text-[10px] text-destructive" role="alert">{error}</span>}
   </div>;
 }
 
@@ -403,6 +453,22 @@ function shiftTimeLabel(startTime: string, endTime: string) {
   return `${startTime}–${endTime}${endTime <= startTime ? ' (+1 day)' : ''}`;
 }
 
+function shiftDurationHours(startTime: string, endTime: string) {
+  const [startHour, startMinute] = startTime.split(':').map(Number);
+  const [endHour, endMinute] = endTime.split(':').map(Number);
+  let duration = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+  if (duration <= 0) duration += 24 * 60;
+  return duration / 60;
+}
+
+function hoursLabel(hours: number) {
+  return Number(hours.toFixed(2)).toString();
+}
+
+function formatCurrency(cents: number) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+}
+
 function WeekSelector({ weekStart, setWeekStart }: { weekStart: string; setWeekStart: (value: string) => void }) {
   return <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1.5">
     <button onClick={() => setWeekStart(addWeek(weekStart, -1))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-muted" aria-label="Previous week" data-testid="button-previous-week"><ChevronLeft size={17} /></button>
@@ -412,7 +478,7 @@ function WeekSelector({ weekStart, setWeekStart }: { weekStart: string; setWeekS
   </div>;
 }
 
-function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete }: { shift?: Shift; initialDate?: string; employees: TeamMember[]; onClose: () => void; onSaved: () => void; onDelete?: () => void }) {
+function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete }: { shift?: Shift; initialDate?: string; employees: TeamMember[]; onClose: () => void; onSaved: (overtimeWarning?: string) => void; onDelete?: () => void }) {
   const [memberId, setMemberId] = useState(String(shift?.memberId ?? employees[0]?.id ?? ''));
   const [date, setDate] = useState(shift?.date ?? initialDate ?? dateKey(new Date()));
   const [startTime, setStartTime] = useState(shift?.startTime ?? '09:00');
@@ -421,22 +487,24 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
   const [note, setNote] = useState(shift?.note ?? '');
   const [error, setError] = useState('');
   const [availabilityConflict, setAvailabilityConflict] = useState<{ employeeName: string; date: string } | null>(null);
+  const [openUrgent, setOpenUrgent] = useState(false);
   const client = useQueryClient();
   const create = useCreateShift();
   const update = useUpdateShift();
-  const invalidate = () => {
+  const markOpen = useMarkShiftOpen();
+  const invalidate = (result?: Shift) => {
     client.invalidateQueries({ queryKey: getGetScheduleQueryKey() });
     client.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
     client.invalidateQueries({ queryKey: getListMyShiftsQueryKey() });
-    onSaved();
+    onSaved(result?.overtimeWarning?.message);
   };
-  const pending = create.isPending || update.isPending;
+  const pending = create.isPending || update.isPending || markOpen.isPending;
   const save = (overrideAvailability = false) => {
     if (!memberId || !position.trim()) { setError('Choose a teammate and add a shift role.'); return; }
     if (startTime === endTime) { setError('Start and end time can’t be the same. Overnight shifts are okay.'); return; }
     const body = { memberId: Number(memberId), date, startTime, endTime, position: position.trim(), note: note.trim() || undefined, ...(overrideAvailability ? { overrideAvailability: true } : {}) };
     const callbacks = {
-      onSuccess: invalidate,
+      onSuccess: (result: Shift) => invalidate(result),
       onError: (failure: unknown) => {
         const data = (failure as { data?: unknown } | null)?.data;
         const conflict = data && typeof data === 'object' ? data as { code?: string; error?: string; employeeName?: string | null; date?: string | null } : null;
@@ -462,14 +530,49 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
         <label className="text-sm font-semibold">Starts<input type="time" className="field mt-2" value={startTime} onChange={e => setStartTime(e.target.value)} required data-testid="input-shift-start" /></label>
         <label className="text-sm font-semibold">Ends<input type="time" className="field mt-2" value={endTime} onChange={e => setEndTime(e.target.value)} required data-testid="input-shift-end" /></label>
         <label className="text-sm font-semibold sm:col-span-2">Position<input className="field mt-2" value={position} onChange={e => setPosition(e.target.value)} placeholder="e.g. Bartender" maxLength={80} required data-testid="input-shift-position" /></label>
-        <label className="text-sm font-semibold sm:col-span-2">Note <span className="font-normal text-muted-foreground">(optional)</span><input className="field mt-2" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything your teammate should know" maxLength={500} data-testid="input-shift-note" /></label>
+         <label className="text-sm font-semibold sm:col-span-2">Note <span className="font-normal text-muted-foreground">(optional)</span><input className="field mt-2" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything your teammate should know" maxLength={500} data-testid="input-shift-note" /></label>
+         {shift && <label className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800 sm:col-span-2"><input type="checkbox" checked={openUrgent} onChange={e => setOpenUrgent(e.target.checked)} data-testid="checkbox-convert-shift-urgent" /> Mark as urgent when opening</label>}
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-destructive" data-testid="text-shift-error">{error}</p>}
       {availabilityConflict && <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert" data-testid="warning-employee-unavailable"><p><strong>{availabilityConflict.employeeName}</strong> marked themselves unavailable on {dateLabel(availabilityConflict.date)}. Schedule anyway?</p><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setAvailabilityConflict(null)} className="btn-secondary" data-testid="button-cancel-unavailable-override">Cancel</button><button type="button" onClick={() => { setAvailabilityConflict(null); save(true); }} disabled={pending} className="btn-primary" data-testid="button-schedule-anyway">{pending ? 'Saving…' : 'Schedule anyway'}</button></div></div>}
       <div className="mt-6 flex justify-between gap-3">
-        {shift ? <button type="button" onClick={onDelete} className="rounded-xl px-3 py-2 text-sm font-semibold text-destructive hover:bg-[#f7e9e6]" data-testid="button-delete-shift">Delete shift</button> : <span />}
+        {shift ? <div className="flex gap-1"><button type="button" onClick={() => { if (window.confirm('Make this shift available for anyone to claim?')) markOpen.mutate({ id: shift.id, data: { isUrgent: openUrgent } }, { onSuccess: () => onSaved(), onError: failure => setError((failure as { data?: { error?: string } })?.data?.error || 'Couldn’t open this shift.') }); }} className="rounded-xl px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50" disabled={markOpen.isPending} data-testid="button-make-shift-open">{markOpen.isPending ? 'Opening…' : 'Make open'}</button><button type="button" onClick={onDelete} className="rounded-xl px-3 py-2 text-sm font-semibold text-destructive hover:bg-[#f7e9e6]" data-testid="button-delete-shift">Delete</button></div> : <span />}
         <div className="ml-auto flex gap-2"><button type="button" className="btn-secondary" onClick={onClose} data-testid="button-cancel-shift">Cancel</button><button className="btn-primary" disabled={pending} data-testid="button-save-shift">{pending ? 'Saving…' : shift ? 'Save changes' : 'Add shift'}</button></div>
       </div>
+    </form>
+  </div>;
+}
+
+function OpenShiftEditor({ initialDate, onClose, onSaved }: { initialDate: string; onClose: () => void; onSaved: () => void }) {
+  const create = useCreateOpenShift();
+  const [date, setDate] = useState(initialDate);
+  const [startTime, setStartTime] = useState('18:00');
+  const [endTime, setEndTime] = useState('02:00');
+  const [position, setPosition] = useState('');
+  const [note, setNote] = useState('');
+  const [isUrgent, setIsUrgent] = useState(false);
+  const [error, setError] = useState('');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!position.trim() || startTime === endTime) { setError('Add a role and a shift with a non-zero duration.'); return; }
+    create.mutate({ data: { date, startTime, endTime, position: position.trim(), note: note.trim() || undefined, isUrgent } }, {
+      onSuccess: onSaved,
+      onError: failure => setError((failure as { data?: { error?: string } })?.data?.error || 'Couldn’t post the open shift.'),
+    });
+  };
+  return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#17212b]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <form onSubmit={submit} className="w-full max-w-lg rounded-t-3xl border border-border bg-card p-5 shadow-2xl sm:rounded-3xl sm:p-7" role="dialog" aria-modal="true" aria-labelledby="open-shift-title">
+      <div className="flex items-start justify-between"><div><p className="eyebrow">COVER THE GAP</p><h2 id="open-shift-title" className="display-font mt-1 text-2xl font-bold">Post open shift</h2></div><button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl hover:bg-muted" data-testid="button-close-open-shift"><X size={17} /></button></div>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <label className="text-sm font-semibold sm:col-span-2">Date<input type="date" className="field mt-2" value={date} onChange={event => setDate(event.target.value)} required data-testid="input-open-shift-date" /></label>
+        <label className="text-sm font-semibold">Starts<input type="time" className="field mt-2" value={startTime} onChange={event => setStartTime(event.target.value)} required data-testid="input-open-shift-start" /></label>
+        <label className="text-sm font-semibold">Ends<input type="time" className="field mt-2" value={endTime} onChange={event => setEndTime(event.target.value)} required data-testid="input-open-shift-end" /></label>
+        <label className="text-sm font-semibold sm:col-span-2">Role / position<input className="field mt-2" value={position} onChange={event => setPosition(event.target.value)} placeholder="e.g. Bartender" maxLength={80} required data-testid="input-open-shift-position" /></label>
+        <label className="text-sm font-semibold sm:col-span-2">Note <span className="font-normal text-muted-foreground">(optional)</span><input className="field mt-2" value={note} onChange={event => setNote(event.target.value)} maxLength={500} data-testid="input-open-shift-note" /></label>
+        <label className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800 sm:col-span-2"><input type="checkbox" checked={isUrgent} onChange={event => setIsUrgent(event.target.checked)} data-testid="checkbox-open-shift-urgent" /> Urgent — highlight this opening to the team</label>
+      </div>
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      <div className="mt-6 flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={onClose} data-testid="button-cancel-open-shift">Cancel</button><button className="btn-primary" disabled={create.isPending} data-testid="button-submit-open-shift">{create.isPending ? 'Posting…' : 'Post open shift'}</button></div>
     </form>
   </div>;
 }
@@ -477,16 +580,23 @@ function ShiftEditor({ shift, initialDate, employees, onClose, onSaved, onDelete
 function SchedulePage() {
   const [weekStart, setWeekStart] = useState(dateKey(mondayOf()));
   const [editor, setEditor] = useState<{ shift?: Shift; date?: string } | null>(null);
+  const [openEditor, setOpenEditor] = useState(false);
   const client = useQueryClient();
   const params = { weekStart };
-  const schedule = useGetSchedule(params, { query: { queryKey: getGetScheduleQueryKey(params) } });
+  const schedule = useGetSchedule(params, { query: { queryKey: getGetScheduleQueryKey(params), refetchInterval: 15000 } });
   const team = useListTeam();
   const publish = usePublishSchedule();
   const [notice, setNotice] = useState('');
   const removeShift = useDeleteShift();
   const shifts = schedule.data?.shifts ?? [];
+  const openShifts = shifts.filter(shift => shift.isOpen && shift.memberId === null);
   const employees = schedule.data?.employees ?? team.data ?? [];
   const days = daysFrom(new Date(`${weekStart}T12:00:00`));
+  const hoursByMember = new Map<number, number>();
+  for (const shift of shifts) {
+    if (shift.memberId === null || shift.isOpen) continue;
+    hoursByMember.set(shift.memberId, (hoursByMember.get(shift.memberId) ?? 0) + shiftDurationHours(shift.startTime, shift.endTime));
+  }
   const invalidate = () => {
     client.invalidateQueries({ queryKey: getGetScheduleQueryKey() });
     client.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
@@ -508,7 +618,7 @@ function SchedulePage() {
     {publish.isError && <p className="mt-3 text-sm text-destructive" role="alert">Couldn’t publish the week. Please try again.</p>}
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
       <div className="flex items-center gap-2 text-sm"><span className={`h-2.5 w-2.5 rounded-full ${schedule.data?.published ? 'bg-[#7ca668]' : 'bg-[#d1ae54]'}`} /><span className="font-semibold">{schedule.data?.published ? 'Published for your team' : 'Draft schedule'}</span><span className="hidden text-muted-foreground sm:inline">· {shifts.length} shifts · {employees.filter(member => member.status === 'active').length} team members</span></div>
-      <button onClick={() => setEditor({ date: weekStart })} disabled={!employees.some(member => member.status === 'active')} className="btn-secondary py-2" data-testid="button-add-shift"><Plus size={15} /> Add shift</button>
+       <div className="flex gap-2"><button onClick={() => setOpenEditor(true)} className="btn-secondary py-2" data-testid="button-post-open-shift"><Plus size={15} /> Post open shift</button><button onClick={() => setEditor({ date: weekStart })} disabled={!employees.some(member => member.status === 'active')} className="btn-secondary py-2" data-testid="button-add-shift"><Plus size={15} /> Add shift</button></div>
     </div>
     {!shifts.length ? <div className="surface mt-5 flex min-h-[360px] flex-col items-center justify-center px-6 py-12 text-center">
       <div className="grid h-16 w-16 place-items-center rounded-[20px] bg-[#edf1e2] text-[#617843]"><CalendarDays size={27} /></div>
@@ -524,21 +634,23 @@ function SchedulePage() {
             {days.map(day => <div key={dateKey(day)} className="border-l border-border px-2 py-3 text-center"><p className="text-[10px] font-bold uppercase text-muted-foreground">{dateLabel(day, { weekday: 'short' })}</p><p className="mt-1 font-semibold">{dateLabel(day, { day: 'numeric', month: 'short' })}</p></div>)}
           </div>
           {employees.filter(member => member.status === 'active').map(member => <div className="grid min-h-[110px] grid-cols-[180px_repeat(7,minmax(108px,1fr))] border-b border-border last:border-b-0" key={member.id} data-testid={`row-schedule-member-${member.id}`}>
-            <div className="flex items-start gap-2.5 p-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e7edda] text-[10px] font-bold text-[#526439]">{initials(member.name)}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{member.name}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{member.email}</span></span></div>
+            <div className="flex items-start gap-2.5 p-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e7edda] text-[10px] font-bold text-[#526439]">{initials(member.name)}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{member.name}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{member.email}</span>{(() => { const hours = hoursByMember.get(member.id) ?? 0; const overtime = Math.max(hours - 40, 0); const tone = hours > 40 ? 'text-red-700' : hours >= 36 ? 'text-amber-700' : 'text-muted-foreground'; return <><span className={`mt-1 block text-[11px] font-semibold ${tone}`} data-testid={`text-weekly-hours-${member.id}`}>{hoursLabel(hours)} hrs this week</span>{overtime > 0 && <span className="block text-[10px] font-semibold text-red-700" data-testid={`text-overtime-warning-${member.id}`}>{member.name} is at {hoursLabel(hours)} hrs, {hoursLabel(overtime)} hrs of overtime</span>}</>; })()}</span></div>
             {days.map(day => {
               const dayStr = dateKey(day);
               const onDay = shifts.filter(shift => shift.memberId === member.id && shift.date.slice(0, 10) === dayStr);
               return <div key={dayStr} className="group border-l border-border p-1.5">
-                 <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className={`w-full rounded-lg px-2 py-2 text-left transition ${shift.availabilityConflict ? 'border border-amber-300 bg-amber-50 hover:bg-amber-100' : 'bg-[#edf1e2] hover:bg-[#e4ebd3]'}`} data-testid={`button-edit-shift-${shift.id}`}><span className="flex items-center justify-between gap-1"><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span>{shift.availabilityConflict && <AlertTriangle size={13} className="shrink-0 text-amber-700" aria-label="Employee unavailable this day" />}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shiftTimeLabel(shift.startTime, shift.endTime)}</span></button>)}</div>
+                 <div className="space-y-1">{onDay.map(shift => <button key={shift.id} onClick={() => setEditor({ shift })} className={`w-full rounded-lg px-2 py-2 text-left transition ${shift.availabilityConflict ? 'border border-amber-300 bg-amber-50 hover:bg-amber-100' : 'bg-[#edf1e2] hover:bg-[#e4ebd3]'}`} data-testid={`button-edit-shift-${shift.id}`}><span className="flex items-center justify-between gap-1"><span className="block truncate text-[11px] font-bold text-[#4f6334]">{shift.position}</span>{shift.availabilityConflict && <AlertTriangle size={13} className="shrink-0 text-amber-700" aria-label="Employee unavailable this day" />}</span><span className="mt-1 block text-[10px] text-[#65764d]">{shiftTimeLabel(shift.startTime, shift.endTime)}</span>{shift.claimedAt && <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800">Claimed by {shift.memberName} at {new Date(shift.claimedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}</button>)}</div>
                 <button onClick={() => setEditor({ date: dayStr })} aria-label={`Add shift for ${member.name} on ${dateLabel(dayStr)}`} className="mt-1 flex min-h-7 w-full items-center justify-center rounded-lg text-muted-foreground/0 transition hover:bg-muted hover:text-muted-foreground group-hover:text-muted-foreground" data-testid={`button-add-shift-${member.id}-${dayStr}`}><Plus size={14} /></button>
               </div>;
             })}
           </div>)}
+          <div className="grid min-h-[90px] grid-cols-[180px_repeat(7,minmax(108px,1fr))] border-b border-border bg-red-50/30" data-testid="row-open-shifts"><div className="p-4"><span className="text-sm font-bold text-red-800">Open shifts</span><span className="mt-1 block text-[11px] text-muted-foreground">{openShifts.length} unfilled</span></div>{days.map(day => { const dayStr = dateKey(day); return <div key={dayStr} className="border-l border-border p-1.5"><div className="space-y-1">{openShifts.filter(shift => shift.date.slice(0, 10) === dayStr).map(shift => <div key={shift.id} className="rounded-lg border border-red-200 bg-white px-2 py-2 text-left" data-testid={`card-manager-open-shift-${shift.id}`}><div className="flex items-center justify-between gap-1"><span className="truncate text-[11px] font-bold">{shift.position}</span>{shift.isUrgent && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-red-700">Urgent</span>}</div><span className="mt-1 block text-[10px] text-muted-foreground">{shiftTimeLabel(shift.startTime, shift.endTime)}</span></div>)}</div></div>; })}</div>
         </div>
       </div>
       {!employees.some(member => member.status === 'active') && <div className="p-8 text-center text-sm text-muted-foreground">Invite a teammate to start building the week.</div>}
     </div>}
-    {editor && <ShiftEditor shift={editor.shift} initialDate={editor.date} employees={employees} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); invalidate(); }} onDelete={editor.shift ? () => deleteFromEditor(editor.shift!) : undefined} />}
+    {editor && <ShiftEditor shift={editor.shift} initialDate={editor.date} employees={employees} onClose={() => setEditor(null)} onSaved={warning => { setEditor(null); invalidate(); if (warning) setNotice(warning); }} onDelete={editor.shift ? () => deleteFromEditor(editor.shift!) : undefined} />}
+    {openEditor && <OpenShiftEditor initialDate={weekStart} onClose={() => setOpenEditor(false)} onSaved={() => { setOpenEditor(false); invalidate(); }} />}
     {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
   </div>;
 }
@@ -578,7 +690,7 @@ function TeamPage() {
         <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">Your team</h2><p className="mt-1 text-xs text-muted-foreground">{members.filter(m => m.status === 'active').length} active · {members.filter(m => m.status === 'invited').length} invited</p></div><Users size={19} className="text-muted-foreground" /></div>
         {members.length ? <div className="divide-y divide-border">{members.map(person => <div key={person.id} className="flex items-center justify-between gap-3 px-5 py-4" data-testid={`row-team-member-${person.id}`}>
           <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e7edda] text-xs font-bold text-[#526439]">{initials(person.name || person.email)}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{person.name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{person.email}</p></div></div>
-          <div className="flex shrink-0 items-center gap-3">{person.role === 'manager' ? <span className="text-xs text-muted-foreground">Management</span> : <select aria-label={`Job title for ${person.name}`} className="max-w-28 rounded-lg border border-border bg-card px-2 py-1.5 text-xs" value={person.jobTitle === 'Barback' || person.jobTitle === 'Bartender' ? person.jobTitle : ''} disabled={person.status !== 'active' || updateJobTitle.isPending} onChange={e => { setJobTitleError(''); updateJobTitle.mutate({ id: person.id, data: { jobTitle: e.target.value as 'Barback' | 'Bartender' } }, { onSuccess: () => client.invalidateQueries({ queryKey: getListTeamQueryKey() }), onError: () => setJobTitleError('Couldn’t update that job title.') }); }} data-testid={`select-job-title-${person.id}`}><option value="" disabled>Set title</option><option value="Barback">Barback</option><option value="Bartender">Bartender</option></select>}<StatusPill status={person.status} /></div>
+          <div className="flex shrink-0 items-center gap-2">{person.role === 'manager' ? <span className="text-xs text-muted-foreground">Management</span> : <><select aria-label={`Job title for ${person.name}`} className="max-w-28 rounded-lg border border-border bg-card px-2 py-1.5 text-xs" value={person.jobTitle === 'Barback' || person.jobTitle === 'Bartender' ? person.jobTitle : ''} disabled={person.status !== 'active' || updateJobTitle.isPending} onChange={e => { setJobTitleError(''); updateJobTitle.mutate({ id: person.id, data: { jobTitle: e.target.value as 'Barback' | 'Bartender' } }, { onSuccess: () => client.invalidateQueries({ queryKey: getListTeamQueryKey() }), onError: () => setJobTitleError('Couldn’t update that job title.') }); }} data-testid={`select-job-title-${person.id}`}><option value="" disabled>Set title</option><option value="Barback">Barback</option><option value="Bartender">Bartender</option></select><HourlyRateEditor member={person} /></>}<StatusPill status={person.status} /></div>
         </div>)}</div> : <div className="px-6 py-14 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h3 className="mt-4 font-semibold">The roster is yours to start.</h3><p className="mt-1 text-sm text-muted-foreground">Invite the first teammate when you’re ready.</p></div>}
         {jobTitleError && <p className="px-5 pb-4 text-sm text-destructive" role="alert">{jobTitleError}</p>}
       </section>

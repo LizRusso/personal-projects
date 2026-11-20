@@ -30,6 +30,7 @@ export const membersTable = pgTable(
     email: text("email").notNull(),
     role: text("role").notNull().default("employee"),
     jobTitle: text("job_title"),
+    hourlyRateCents: integer("hourly_rate_cents"),
     status: text("status").notNull().default("active"),
     inviteCode: text("invite_code"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -65,7 +66,6 @@ export const shiftsTable = pgTable(
       .notNull()
       .references(() => businessesTable.id, { onDelete: "cascade" }),
     memberId: integer("member_id")
-      .notNull()
       .references(() => membersTable.id, { onDelete: "cascade" }),
     weekStart: date("week_start", { mode: "string" }).notNull(),
     date: date("shift_date", { mode: "string" }).notNull(),
@@ -74,6 +74,9 @@ export const shiftsTable = pgTable(
     position: text("position").notNull(),
     note: text("note"),
     published: boolean("published").notNull().default(false),
+    isOpen: boolean("is_open").notNull().default(false),
+    isUrgent: boolean("is_urgent").notNull().default(false),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

@@ -121,15 +121,18 @@ export function timeRangeHours(startTime: string, endTime: string): number {
 export function shiftResponse(
   row: {
     id: number;
-    memberId: number;
+    memberId: number | null;
     date: string;
     startTime: string;
     endTime: string;
     position: string;
     note: string | null;
     published: boolean;
+    isOpen: boolean;
+    isUrgent: boolean;
+    claimedAt: Date | null;
   },
-  memberName: string,
+  memberName: string | null,
 ) {
   return {
     id: row.id,
@@ -141,5 +144,8 @@ export function shiftResponse(
     position: row.position,
     note: row.note,
     published: row.published,
+    isOpen: row.isOpen,
+    isUrgent: row.isUrgent,
+    claimedAt: row.claimedAt?.toISOString() ?? null,
   };
 }

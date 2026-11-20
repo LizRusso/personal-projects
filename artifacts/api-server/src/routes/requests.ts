@@ -578,7 +578,7 @@ router.patch("/requests/:id", async (req, res): Promise<void> => {
         eq(shiftsTable.id, request.counterShiftId),
         eq(shiftsTable.businessId, manager.businessId),
       )).limit(1);
-      if (!counterShift || counterShift.memberId === shift.memberId) {
+      if (!counterShift || counterShift.memberId === null || shift.memberId === null || counterShift.memberId === shift.memberId) {
         res.status(409).json({ error: "One of the shifts changed before approval." });
         return;
       }

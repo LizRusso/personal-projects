@@ -8,5 +8,10 @@
 import type { TeamMemberUpdateJobTitle } from './teamMemberUpdateJobTitle';
 
 export interface TeamMemberUpdate {
-  jobTitle: TeamMemberUpdateJobTitle;
+  jobTitle?: TeamMemberUpdateJobTitle;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  hourlyRate?: number | null;
 }

@@ -222,6 +222,81 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ShiftConflict"
+  /open-shifts:
+    get:
+      operationId: listOpenShifts
+      tags: [slotted]
+      summary: List open shifts for the current business
+      responses:
+        "200":
+          description: Open shifts ordered by urgency and date
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OpenShiftItem" }
+    post:
+      operationId: createOpenShift
+      tags: [slotted]
+      summary: Post an unassigned open shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenShiftInput" }
+      responses:
+        "201":
+          description: Open shift posted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shift" }
+  /open-shifts/{id}/claim:
+    post:
+      operationId: claimOpenShift
+      tags: [slotted]
+      summary: Claim an open shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Shift claimed by the current employee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimOpenShiftResult" }
+        "409":
+          description: Shift was already claimed or conflicts with another shift
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftConflict" }
+  /shifts/{id}/open:
+    post:
+      operationId: markShiftOpen
+      tags: [slotted]
+      summary: Turn an assigned shift into an open shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MarkShiftOpenInput" }
+      responses:
+        "200":
+          description: Shift is now open
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shift" }
+        "409":
+          description: Shift has a pending request and cannot be opened yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShiftConflict" }
   /shifts/{id}:
     patch:
       operationId: updateShift
@@ -482,6 +557,7 @@ components:
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         jobTitle: { type: ["string", "null"], enum: [Barback, Bartender, Management, null] }
+        hourlyRate: { type: ["number", "null"], minimum: 0, multipleOf: 0.01 }
         status: { type: string, enum: [active, invited] }
       required: [id, name, email, role, jobTitle, status]
     InviteInput:
@@ -495,7 +571,7 @@ components:
       type: object
       properties:
         jobTitle: { type: string, enum: [Barback, Bartender] }
-      required: [jobTitle]
+        hourlyRate: { type: ["number", "null"], minimum: 0, multipleOf: 0.01 }
     InviteResult:
       type: object
       properties:
@@ -515,8 +591,8 @@ components:
       type: object
       properties:
         id: { type: integer }
-        memberId: { type: integer }
-        memberName: { type: string }
+        memberId: { type: ["integer", "null"] }
+        memberName: { type: ["string", "null"] }
         date: { type: string, format: date }
         startTime: { type: string }
         endTime: { type: string }
@@ -524,11 +600,56 @@ components:
         note: { type: ["string", "null"] }
         published: { type: boolean }
         availabilityConflict: { type: boolean }
-      required: [id, memberId, memberName, date, startTime, endTime, position, note, published]
+        isOpen: { type: boolean }
+        isUrgent: { type: boolean }
+        claimedAt: { type: ["string", "null"], format: date-time }
+        availabilityWarning: { type: boolean }
+        overtimeWarning: { $ref: "#/components/schemas/OvertimeWarning" }
+      required: [id, memberId, memberName, date, startTime, endTime, position, note, published, isOpen, isUrgent, claimedAt]
+    OpenShiftInput:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        startTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        endTime: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        position: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: string, maxLength: 500 }
+        isUrgent: { type: boolean }
+      required: [date, startTime, endTime, position]
+    OpenShiftItem:
+      allOf:
+        - $ref: "#/components/schemas/Shift"
+        - type: object
+          properties:
+            availabilityWarning: { type: boolean }
+          required: [availabilityWarning]
+    MarkShiftOpenInput:
+      type: object
+      properties:
+        isUrgent: { type: boolean }
+      required: [isUrgent]
+    ClaimOpenShiftResult:
+      type: object
+      properties:
+        shift: { $ref: "#/components/schemas/Shift" }
+        availabilityWarning: { type: boolean }
+        overtimeWarning:
+          anyOf:
+            - $ref: "#/components/schemas/OvertimeWarning"
+            - type: "null"
+      required: [shift, availabilityWarning, overtimeWarning]
+    OvertimeWarning:
+      type: object
+      properties:
+        employeeName: { type: string }
+        weeklyHours: { type: number }
+        overtimeHours: { type: number }
+        message: { type: string }
+      required: [employeeName, weeklyHours, overtimeHours, message]
     ShiftConflict:
       type: object
       properties:
-        code: { type: string, enum: [EMPLOYEE_UNAVAILABLE, SHIFT_OVERLAP] }
+        code: { type: string, enum: [EMPLOYEE_UNAVAILABLE, SHIFT_OVERLAP, OPEN_SHIFT_CLAIMED, SHIFT_HAS_PENDING_REQUESTS] }
         error: { type: string }
         employeeName: { type: ["string", "null"] }
         date: { type: ["string", "null"], format: date }
@@ -675,5 +796,26 @@ components:
         scheduledHours: { type: number }
         employeeCount: { type: integer }
         pendingRequests: { type: integer }
-      required: [weekStart, published, shiftCount, scheduledHours, employeeCount, pendingRequests]
+        openShiftCount: { type: integer }
+        urgentOpenShiftCount: { type: integer }
+        recentClaims:
+          type: array
+          items: { $ref: "#/components/schemas/RecentShiftClaim" }
+        totalHours: { type: number }
+        overtimeHours: { type: number }
+        unfilledHours: { type: number }
+        laborCostCents: { type: integer }
+        missingRateCount: { type: integer }
+      required: [weekStart, published, shiftCount, scheduledHours, employeeCount, pendingRequests, openShiftCount, urgentOpenShiftCount, recentClaims, totalHours, overtimeHours, unfilledHours, laborCostCents, missingRateCount]
+    RecentShiftClaim:
+      type: object
+      properties:
+        shiftId: { type: integer }
+        memberName: { type: string }
+        date: { type: string, format: date }
+        startTime: { type: string }
+        endTime: { type: string }
+        position: { type: string }
+        claimedAt: { type: string, format: date-time }
+      required: [shiftId, memberName, date, startTime, endTime, position, claimedAt]
 
