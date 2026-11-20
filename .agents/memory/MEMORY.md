@@ -1,0 +1,1 @@
+- [Clerk version compatibility](clerk-version-compatibility.md) — React 5.54.0 and Shared 3.48.1 failed in Vite; align the Clerk runtime and shared package.

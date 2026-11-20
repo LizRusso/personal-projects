@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ClerkProvider, SignedIn, SignedOut, SignIn, SignUp, useClerk } from '@clerk/react';
+import { ClerkProvider, Show, SignIn, SignUp, useClerk } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/shared/keys';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -65,7 +65,10 @@ const clerkAppearance = {
     footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
     headerTitle: 'text-[#283442] font-semibold tracking-tight',
     headerSubtitle: 'text-[#68717c]',
+    socialButtonsRoot: 'hidden',
+    socialButtons: 'hidden',
     socialButtonsBlockButtonText: 'text-[#283442] font-semibold',
+    dividerRow: 'hidden',
     formFieldLabel: 'text-[#384653] font-semibold',
     footerActionLink: 'text-[#384653] font-semibold underline-offset-4',
     footerActionText: 'text-[#68717c]',
@@ -76,7 +79,7 @@ const clerkAppearance = {
     logoBox: 'mb-2',
     logoImage: 'h-8',
     socialButtonsBlockButton: 'rounded-xl border-[#e4dfd4] bg-[#fffdf8]',
-    formButtonPrimary: 'rounded-xl bg-[#283442] font-semibold shadow-none hover:bg-[#354558]',
+    formButtonPrimary: 'rounded-xl bg-[#283442] font-semibold text-white shadow-none hover:bg-[#354558]',
     formFieldInput: 'rounded-xl border-[#e4dfd4] bg-[#f8f5ed] text-[#283442]',
     footerAction: 'border-t border-[#ece7dc]',
     dividerLine: 'bg-[#e4dfd4]',
@@ -719,15 +722,15 @@ function AcceptInvitePage() {
   return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8">
     <div className="w-full max-w-lg animate-rise">
       <div className="mb-7 flex justify-center"><Brand /></div>
-      <SignedIn>
+      <Show when="signed-in">
         <form onSubmit={submit} className="surface soft-shadow p-6 md:p-8">
           <p className="eyebrow">A TEAM IS WAITING</p><h1 className="display-font mt-2 text-3xl font-extrabold">You’re invited.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the invite code from your manager to join their Slotted workspace.</p>
           <label className="mt-6 block text-sm font-semibold">Invite code<input className="field mt-2" required value={code} onChange={e => setCode(e.target.value)} placeholder="Paste your invite code" data-testid="input-invite-code" /></label>
           {error && <p className="mt-3 text-sm text-destructive" role="alert" data-testid="status-invite-error">{error}</p>}
           <button className="btn-primary mt-5 w-full" disabled={accept.isPending || !code.trim()} data-testid="button-accept-invite">{accept.isPending ? 'Joining…' : 'Accept invitation'} <ArrowRight size={16} /></button>
         </form>
-      </SignedIn>
-      <SignedOut><div className="surface p-7 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h1 className="display-font mt-4 text-2xl font-bold">Join your team.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in or create an account, then come back here to accept your invitation.</p><div className="mt-5 flex justify-center gap-2"><Link href={`/sign-in?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-secondary" data-testid="link-invite-sign-in">Sign in</Link><Link href={`/sign-up?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-primary" data-testid="link-invite-sign-up">Create account</Link></div></div></SignedOut>
+      </Show>
+      <Show when="signed-out"><div className="surface p-7 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf1e2] text-[#617843]"><Users size={23} /></div><h1 className="display-font mt-4 text-2xl font-bold">Join your team.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in or create an account, then come back here to accept your invitation.</p><div className="mt-5 flex justify-center gap-2"><Link href={`/sign-in?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-secondary" data-testid="link-invite-sign-in">Sign in</Link><Link href={`/sign-up?redirect_url=${encodeURIComponent(`${basePath}/invites/accept?code=${code}`)}`} className="btn-primary" data-testid="link-invite-sign-up">Create account</Link></div></div></Show>
       <Link href="/" className="mt-5 flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-testid="link-invite-home"><ArrowLeft size={14} /> Back to Slotted</Link>
     </div>
   </div>;
@@ -740,10 +743,10 @@ function SignUpPage() {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-8"><div className="mb-5"><Brand /></div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div>;
 }
 function HomeRedirect() {
-  return <><SignedIn><Redirect to="/app" /></SignedIn><SignedOut><PublicHome /></SignedOut></>;
+  return <><Show when="signed-in"><Redirect to="/app" /></Show><Show when="signed-out"><PublicHome /></Show></>;
 }
 function Protected({ children }: { children: ReactNode }) {
-  return <><SignedIn><AppShell>{children}</AppShell></SignedIn><SignedOut><Redirect to="/" /></SignedOut></>;
+  return <><Show when="signed-in"><AppShell>{children}</AppShell></Show><Show when="signed-out"><Redirect to="/" /></Show></>;
 }
 function ProtectedRoute({ page }: { page: 'app' | 'schedule' | 'team' | 'requests' | 'my-shifts' | 'availability' }) {
   if (page === 'app') return <Protected><Dashboard /></Protected>;
