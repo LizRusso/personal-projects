@@ -161,6 +161,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
+  /timesheets/export.csv:
+    get:
+      operationId: exportTimesheetCsv
+      tags: [slotted]
+      summary: Export the selected weekly timesheet as CSV
+      parameters:
+        - name: weekStart
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Payroll timesheet CSV
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/PayrollTimesheetCsv"
+        "400":
+          description: Invalid week start date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Manager role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /schedule:
     get:
       operationId: getSchedule
@@ -516,6 +553,13 @@ components:
           type: string
       required:
         - status
+    PayrollTimesheetCsv:
+      type: string
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
     Role:
       type: string
       enum: [manager, employee]

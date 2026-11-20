@@ -12,12 +12,12 @@ import {
   usePublishSchedule, useUpdateAvailability, useUpdateShift, useUpdateTeamMemberTitle,
   getGetCurrentUserQueryKey, getGetDashboardSummaryQueryKey, getGetScheduleQueryKey,
   getGetAvailabilityQueryKey, getListMyShiftsQueryKey, getListRequestsQueryKey, getListTeamQueryKey,
-  getListOpenShiftsQueryKey,
+  getListOpenShiftsQueryKey, exportTimesheetCsv,
   useListTradeEligibleShifts, getListTradeEligibleShiftsQueryKey,
   type Shift, type TeamMember, type ScheduleRequest, type Availability,
 } from '@workspace/api-client-react';
 import {
-  AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2,
+  AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, Download,
   ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Copy, FileClock, LayoutDashboard,
   LogOut, Menu, Plus, Send, Settings2, ShieldCheck, Sparkles, Store, Users, X, XCircle,
 } from 'lucide-react';
@@ -581,6 +581,7 @@ function SchedulePage() {
   const [weekStart, setWeekStart] = useState(dateKey(mondayOf()));
   const [editor, setEditor] = useState<{ shift?: Shift; date?: string } | null>(null);
   const [openEditor, setOpenEditor] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const client = useQueryClient();
   const params = { weekStart };
   const schedule = useGetSchedule(params, { query: { queryKey: getGetScheduleQueryKey(params), refetchInterval: 15000 } });
@@ -602,6 +603,28 @@ function SchedulePage() {
     client.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
     client.invalidateQueries({ queryKey: getListMyShiftsQueryKey() });
   };
+  const exportTimesheet = async () => {
+    setExporting(true);
+    setNotice('');
+    try {
+      const csv = await exportTimesheetCsv({ weekStart }, { responseType: 'text' });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `remise-timesheet-${weekStart}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setNotice('Timesheet CSV downloaded.');
+    } catch (error) {
+      const errorData = (error as { data?: { error?: string } })?.data;
+      setNotice(errorData?.error || (error instanceof Error ? error.message : 'Couldn’t export this timesheet.'));
+    } finally {
+      setExporting(false);
+    }
+  };
   const deleteFromEditor = (shift: Shift) => {
     if (!window.confirm('Delete this shift? This can’t be undone.')) return;
     removeShift.mutate({ id: shift.id }, { onSuccess: () => { invalidate(); setEditor(null); }, onError: () => setNotice('Couldn’t delete that shift.') });
@@ -612,6 +635,7 @@ function SchedulePage() {
     <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
       <div><p className="eyebrow">MANAGER / SCHEDULE</p><h1 className="display-font mt-2 text-4xl font-extrabold">The week, in view.</h1><p className="mt-2 text-sm text-muted-foreground">Build a plan that works for the people who make the place.</p></div>
       <div className="flex flex-wrap items-center gap-2"><WeekSelector weekStart={weekStart} setWeekStart={setWeekStart} />
+        <button className="btn-secondary" disabled={exporting} onClick={exportTimesheet} data-testid="button-export-timesheet">{exporting ? 'Exporting…' : <><Download size={15} /> Export timesheet (CSV)</>}</button>
         <button className="btn-primary" disabled={publish.isPending || shifts.length === 0 || schedule.data?.published} onClick={() => publish.mutate({ data: { weekStart } }, { onSuccess: () => { invalidate(); setNotice('The week is published.'); }, onError: () => setNotice('Couldn’t publish the schedule.') })} data-testid="button-publish-schedule">{schedule.data?.published ? <><Check size={16} /> Published</> : publish.isPending ? 'Publishing…' : <><Send size={15} /> Publish week</>}</button>
       </div>
     </div>

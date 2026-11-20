@@ -206,6 +206,16 @@ export const GetDashboardSummaryResponse = zod.object({
 
 
 /**
+ * @summary Export the selected weekly timesheet as CSV
+ */
+export const ExportTimesheetCsvQueryParams = zod.object({
+  "weekStart": zod.coerce.string().date()
+})
+
+export const ExportTimesheetCsvResponse = zod.unknown()
+
+
+/**
  * @summary Get the weekly schedule for managers
  */
 export const GetScheduleQueryParams = zod.object({

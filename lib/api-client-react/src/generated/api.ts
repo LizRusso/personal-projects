@@ -26,6 +26,8 @@ import type {
   BusinessInput,
   ClaimOpenShiftResult,
   DashboardSummary,
+  ErrorResponse,
+  ExportTimesheetCsvParams,
   GetAvailabilityParams,
   GetDashboardSummaryParams,
   GetScheduleParams,
@@ -36,6 +38,7 @@ import type {
   MarkShiftOpenInput,
   OpenShiftInput,
   OpenShiftItem,
+  PayrollTimesheetCsv,
   PublishInput,
   RequestDecision,
   RequestDecisionResult,
@@ -811,6 +814,90 @@ export function useGetDashboardSummary<TData = Awaited<ReturnType<typeof getDash
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDashboardSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportTimesheetCsvUrl = (params: ExportTimesheetCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/timesheets/export.csv?${stringifiedParams}` : `/api/timesheets/export.csv`
+}
+
+/**
+ * @summary Export the selected weekly timesheet as CSV
+ */
+export const exportTimesheetCsv = async (params: ExportTimesheetCsvParams, options?: Parameters<typeof customFetch>[1]): Promise<PayrollTimesheetCsv> => {
+
+  return customFetch<PayrollTimesheetCsv>(getExportTimesheetCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportTimesheetCsvQueryKey = (params?: ExportTimesheetCsvParams,) => {
+    return [
+    `/api/timesheets/export.csv`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportTimesheetCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportTimesheetCsv>>, TError = ErrorType<ErrorResponse>>(params: ExportTimesheetCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportTimesheetCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportTimesheetCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportTimesheetCsv>>> = ({ signal }) => exportTimesheetCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportTimesheetCsv>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportTimesheetCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportTimesheetCsv>>>
+export type ExportTimesheetCsvQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Export the selected weekly timesheet as CSV
+ */
+
+export function useExportTimesheetCsv<TData = Awaited<ReturnType<typeof exportTimesheetCsv>>, TError = ErrorType<ErrorResponse>>(
+ params: ExportTimesheetCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportTimesheetCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportTimesheetCsvQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -9,6 +9,12 @@ export interface HealthStatus {
   status: string;
 }
 
+export type PayrollTimesheetCsv = string;
+
+export interface ErrorResponse {
+  error: string;
+}
+
 export type Role = typeof Role[keyof typeof Role];
 
 
@@ -460,6 +466,10 @@ export interface DashboardSummary {
 }
 
 export type GetDashboardSummaryParams = {
+weekStart: string;
+};
+
+export type ExportTimesheetCsvParams = {
 weekStart: string;
 };
 
